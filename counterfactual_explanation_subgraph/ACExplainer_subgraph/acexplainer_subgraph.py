@@ -8,11 +8,15 @@
 # @Software : PyCharm
 # @Desc     :
 """
+import psutil
+import json
 import os
 import csv
 import pickle
 import sys
 import warnings
+import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 warnings.filterwarnings("ignore")
 res = os.path.abspath(__file__)  # acquire absolute path of current file
@@ -64,7 +68,8 @@ def generate_acexplainer_subgraph(df_orbit,
                                   test_model: str = "GCN",
                                   heads: int = 2,
                                   dataset_name: str = "cora",
-                                  output_idx=None):
+                                  output_idx=None,
+                                  output_dir=None):
     """
     Generate AC-Explainer explanation
     """
@@ -339,7 +344,7 @@ def generate_acexplainer_subgraph(df_orbit,
             target_node_idx,
             cfexp_name='ACExplanation',
             title="Visualization for counterfactual explanation subgraph",
-            pic_path=counterfactual_explanation_subgraph_path,
+            pic_path=output_dir,
             full_mapping=node_dict
         )
         print("Visualize ok for counterfactual explanation subgraph")
@@ -374,6 +379,107 @@ def generate_acexplainer_subgraph(df_orbit,
     }, time_cost, subgraph
 
 
+# Process-local state for parallel execution
+_worker_state = None
+
+
+def init_parallel_worker(state):
+    global _worker_state
+
+    init_start = time.perf_counter()
+
+    torch.set_num_threads(1)
+    _worker_state = state
+    if state.get("rebuild_worker_data", False):
+        if state["dataset_name"] != "BA-SHAPES":
+            raise NotImplementedError(
+                "Worker-local initialization currently supports BA-SHAPES only"
+            )
+
+        _worker_state["data"] = BAShapesDataset(state["pyg_data"])
+
+        _worker_state["df_orbit"] = OrbitTableGenerator(
+            state["dataset_name"]
+        ).generate_orbit_table()
+    init_end = time.perf_counter()
+
+    print(
+        f"[INIT] PID {os.getpid()} | "
+        f"Before initializer: {init_start - state['benchmark_start']:.3f}s | "
+        f"Initializer: {init_end - init_start:.3f}s",
+        flush=True
+    )
+    init_uss_mb = psutil.Process().memory_full_info().uss / (1024 ** 2)
+
+    print(
+        f"[MEM-INIT] PID {os.getpid()} | "
+        f"USS: {init_uss_mb:.2f} MB",
+        flush=True
+    )
+
+
+def run_parallel_node(target_node):
+    state = _worker_state
+
+    if state is None:
+        raise RuntimeError("Parallel worker is not initialized")
+
+    target_node = int(target_node)
+
+    # Reproducible randomness independent of scheduling order
+    node_seed = state["seed"] + target_node
+    np.random.seed(node_seed)
+    torch.manual_seed(node_seed)
+    task_start = time.perf_counter()
+    cf_example, time_cost, _ = generate_acexplainer_subgraph(
+        state["df_orbit"],
+        target_node,
+        state["data"],
+        state["pyg_data"],
+        state["gnn_model"],
+        state["surrogate"],
+        state["pre_output"],
+        state["gcn_layer"],
+        state["attack_method"],
+        state["top_t"],
+        state["device"],
+        state["nhid"],
+        state["dropout"],
+        state["with_bias"],
+        state["test_model"],
+        state["heads_num"],
+        state["dataset_name"],
+        output_idx=state["idx_test"],
+        output_dir=state["output_dir"]
+    )
+    task_end = time.perf_counter()
+    return {
+        "worker_pid": os.getpid(),
+        "task_start": task_start,
+        "task_end": task_end,
+        "target_node": target_node,
+        "success": bool(cf_example["success"]),
+        "explanation_size": cf_example["explanation_size"],
+        "original_pred": int(cf_example["original_pred"]),
+        "new_pred": (
+            int(cf_example["new_pred"])
+            if cf_example["new_pred"] is not None
+            else None
+        ),
+        "added_edges": cf_example["added_edges"],
+        "removed_edges": cf_example["removed_edges"],
+        "time_cost": time_cost,
+        "uss_mb": psutil.Process().memory_full_info().uss / (1024 ** 2),
+        "profile_metrics": cf_example["profile_metrics"]
+    }
+def run_static_chunk(node_ids):
+    results = []
+
+    for node_id in node_ids:
+        result = run_parallel_node(node_id)
+        results.append(result)
+
+    return results
 
 def get_attack_nodes(dataset_name, attack_model, df_orbit, target_node, data, method="GOttack", top_t=10):
     """Obtain the list of attack nodes"""
@@ -631,7 +737,10 @@ if __name__ == '__main__':
     np.random.seed(SEED_NUM)
     torch.manual_seed(SEED_NUM)
     PROFILE_MODE = True
-    PROFILE_NODES = 50 
+    PROFILE_NODES = 50
+    PARALLEL_MODE = True
+    NUM_WORKERS = 4
+    SCHEDULING = "dynamic"
 
     time_name = datetime.now().strftime("%Y-%m-%d")
     # counterfactual explanation subgraph path
@@ -802,6 +911,177 @@ if __name__ == '__main__':
 
     ######################### GNN explainer generate  #########################
     df_orbit = OrbitTableGenerator(dataset_name).generate_orbit_table()
+    if PARALLEL_MODE:
+        parallel_nodes = [int(node) for node in target_node_list]
+
+        worker_state = {
+            "df_orbit": df_orbit,
+            "data": data,
+            "pyg_data": pyg_data,
+            "gnn_model": gnn_model,
+            "surrogate": surrogate,
+            "pre_output": pre_output.detach(),
+            "gcn_layer": gcn_layer,
+            "attack_method": attack_method,
+            "top_t": top_t,
+            "device": device,
+            "nhid": nhid,
+            "dropout": dropout,
+            "with_bias": with_bias,
+            "test_model": test_model,
+            "heads_num": heads_num,
+            "dataset_name": dataset_name,
+            "idx_test": idx_test,
+            "output_dir": counterfactual_explanation_subgraph_path,
+            "seed": SEED_NUM,
+        }
+        USE_WORKER_LOCAL_DATA = True
+
+        if USE_WORKER_LOCAL_DATA:
+            worker_state.pop("data")
+            worker_state.pop("df_orbit")
+            worker_state["rebuild_worker_data"] = True
+        
+
+        print(f"[PARALLEL] Nodes: {parallel_nodes}")
+        start_parallel = time.perf_counter()
+        worker_state["benchmark_start"] = start_parallel
+        results_by_node = {}
+
+        context = mp.get_context("spawn")
+        
+        with ProcessPoolExecutor(
+            max_workers=NUM_WORKERS,
+            mp_context=context,
+            initializer=init_parallel_worker,
+            initargs=(worker_state,)
+        ) as executor:
+
+            if SCHEDULING == "dynamic":
+                futures = [
+                    executor.submit(run_parallel_node, node)
+                    for node in parallel_nodes
+                ]
+
+            elif SCHEDULING == "static":
+                chunks = [
+                    parallel_nodes[i::NUM_WORKERS]
+                    for i in range(NUM_WORKERS)
+                ]
+
+                print(f"[STATIC] Chunk sizes: {[len(c) for c in chunks]}")
+
+                futures = [
+                    executor.submit(run_static_chunk, chunk)
+                    for chunk in chunks if chunk
+                ]
+
+            else:
+                raise ValueError(f"Unknown scheduling: {SCHEDULING}")
+
+            for future in as_completed(futures):
+                batch = future.result()
+
+                if SCHEDULING == "dynamic":
+                    batch = [batch]
+
+                for result in batch:
+                    node = result["target_node"]
+                    results_by_node[node] = result
+
+                    print(
+                        f"[DONE] Node {node} | "
+                        f"Success: {result['success']} | "
+                        f"Time: {result['time_cost']:.3f}s"
+                    )
+
+        elapsed = time.perf_counter() - start_parallel
+
+        print(f"[PARALLEL] Wall-clock time: {elapsed:.3f}s")
+        print(f"[PARALLEL] Completed: {len(results_by_node)} nodes")
+        print(
+            f"[PARALLEL] Successes: "
+            f"{sum(r['success'] for r in results_by_node.values())}"
+            f"/{len(results_by_node)}"
+        )
+        worker_results = {}
+
+        for result in results_by_node.values():
+            pid = result["worker_pid"]
+            worker_results.setdefault(pid, []).append(result)
+
+        overall_end = max(
+            result["task_end"]
+            for result in results_by_node.values()
+        )
+        earliest_start = min(
+            result["task_start"]
+            for result in results_by_node.values()
+        )
+
+        print("\n[WORKER SUMMARY]")
+
+        for pid, tasks in sorted(worker_results.items()):
+            busy_time = sum(
+                task["task_end"] - task["task_start"]
+                for task in tasks
+            )
+
+            last_finish = max(task["task_end"] for task in tasks)
+            tail_idle = overall_end - last_finish
+            first_start = min(task["task_start"] for task in tasks)
+            start_lag = first_start - earliest_start
+
+            active_span = last_finish - first_start
+            internal_idle = max(0.0, active_span - busy_time)
+
+            print(
+                f"PID {pid} | "
+                f"Nodes: {len(tasks)} | "
+                f"Start lag: {start_lag:.3f}s | "
+                f"Busy: {busy_time:.3f}s | "
+                f"Internal idle: {internal_idle:.3f}s | "
+                f"Tail idle: {tail_idle:.3f}s"
+            )
+            max_uss = max(task["uss_mb"] for task in tasks)
+
+            print(
+                f"[MEM-WORKER] PID {pid} | "
+                f"Max sampled USS: {max_uss:.2f} MB"
+            )
+        result_path = os.path.join(
+            base_path,
+            "profiling",
+            f"results_{SCHEDULING}_{NUM_WORKERS}w_"
+            f"local{int(USE_WORKER_LOCAL_DATA)}.json"
+        )
+
+        records = []
+
+        for node, result in sorted(results_by_node.items()):
+            records.append({
+                "target_node": int(node),
+                "success": result["success"],
+                "explanation_size": result["explanation_size"],
+                "original_pred": result["original_pred"],
+                "new_pred": result["new_pred"],
+                "added_edges": [
+                    [int(u), int(v)]
+                    for u, v in result["added_edges"]
+                ],
+                "removed_edges": [
+                    [int(u), int(v)]
+                    for u, v in result["removed_edges"]
+                ],
+                "epochs": result["profile_metrics"]["epochs"]
+            })
+
+        with open(result_path, "w", encoding="utf-8") as f:
+            json.dump(records, f, indent=2)
+
+        print(f"[RESULTS] Saved: {result_path}")
+
+        sys.exit(0)
     # Get CF examples in test set
     start_0 = time.time()
     test_cf_examples = []
@@ -845,7 +1125,8 @@ if __name__ == '__main__':
                 gcn_layer, attack_method, top_t,
                 device, nhid, dropout, with_bias,
                 test_model, heads_num, dataset_name,
-                output_idx=idx_test
+                output_idx=idx_test,
+                output_dir=counterfactual_explanation_subgraph_path
             )
 
             if not PROFILE_MODE:
