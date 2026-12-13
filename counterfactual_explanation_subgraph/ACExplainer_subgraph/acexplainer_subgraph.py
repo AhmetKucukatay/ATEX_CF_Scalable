@@ -9,6 +9,7 @@
 # @Desc     :
 """
 import os
+import csv
 import pickle
 import sys
 import warnings
@@ -68,6 +69,7 @@ def generate_acexplainer_subgraph(df_orbit,
     Generate AC-Explainer explanation
     """
     start = time.time()
+    profile_start = time.perf_counter()
     # 1. Extract the l-hop subgraph of the target node
     node_index, edge_index, mapping, _ = k_hop_subgraph(
         node_idx=target_node,
@@ -149,7 +151,7 @@ def generate_acexplainer_subgraph(df_orbit,
 
         # Map to new subgraph ID
         node_index = mapping_array[node_index_tensor].cpu()
-
+    t_subgraph = time.perf_counter()
     # 2. Get the attack node and map it to the original graph index
     if attack_method == "Nettack":
         attack_model = Nettack(surrogate, nnodes=data.adj.shape[0], attack_structure=True,
@@ -170,7 +172,7 @@ def generate_acexplainer_subgraph(df_orbit,
         attack_model = OrbitAttack(surrogate, df_orbit, nnodes=data.adj.shape[0],
                                    device=device, top_t=top_t, gcn_layer=gcn_layer)  # initialize the attack model
         attack_nodes = get_attack_nodes(dataset_name, attack_model, df_orbit, target_node, data, attack_method, top_t)
-
+    t_attack = time.perf_counter()
     node_index = node_index.tolist()
 
     # 3. Build an extended node set (l-hop node + attack node)
@@ -264,11 +266,26 @@ def generate_acexplainer_subgraph(df_orbit,
         heads=heads,
         dataset_name=dataset_name
     )
-
+    t_setup = time.perf_counter()
     # 8. Training the interpreter
+    
     print("Start cf generating!")
     result = explainer.explain()
+    t_explain = time.perf_counter()
     print("Finish cf generating!")
+
+    profile = {
+        "subgraph": t_subgraph - profile_start,
+        "attack": t_attack - t_subgraph,
+        "setup": t_setup - t_attack,
+        "explain": t_explain - t_setup,
+        "total": t_explain - profile_start,
+    }
+
+    print(f"\n[PROFILE] Target {target_node}")
+    for stage, duration in profile.items():
+        print(f"  {stage:12s}: {duration:.4f} s")
+    print(f"  {'TOTAL':12s}: {t_explain - profile_start:.4f} s")
 
     time_cost = time.time() - start
 
@@ -332,6 +349,12 @@ def generate_acexplainer_subgraph(df_orbit,
             "E_type": E_type,
         }
 
+    profile_end = time.perf_counter()
+    profile["postprocess"] = profile_end - t_explain
+    profile["end_to_end"] = profile_end - profile_start
+    print(f"  {'postprocess':12s}: {profile['postprocess']:.4f} s")
+    print(f"  {'END_TO_END':12s}: {profile['end_to_end']:.4f} s")
+
     return {
         "success": result['success'],
         "target_node": target_node,
@@ -346,7 +369,8 @@ def generate_acexplainer_subgraph(df_orbit,
         "cf_adj": result["cf_adj"],
         "extended_feat": extended_feat,
         "sub_labels": sub_labels,
-        "new_idx_map_tgt_node": new_idx_map_tgt_node
+        "new_idx_map_tgt_node": new_idx_map_tgt_node,
+        "profile_metrics": {**profile, **result["profile_metrics"]},
     }, time_cost, subgraph
 
 
@@ -606,12 +630,16 @@ if __name__ == '__main__':
 
     np.random.seed(SEED_NUM)
     torch.manual_seed(SEED_NUM)
+    PROFILE_MODE = True
+    PROFILE_NODES = 50 
 
     time_name = datetime.now().strftime("%Y-%m-%d")
     # counterfactual explanation subgraph path
     counterfactual_explanation_subgraph_path = base_path + f'/results/{time_name}/counterfactual_subgraph_{test_model}/{attack_type}_{attack_method}_{explanation_type}_{explainer_method}_{dataset_name}_budget{[MAX_EDITS]}-{SEED_NUM}'
     if dataset_name == "BA-SHAPES":
         counterfactual_explanation_subgraph_path += "_orbit15or18"
+    if PROFILE_MODE:
+        counterfactual_explanation_subgraph_path += "_profiling_" + datetime.now().strftime("%H%M%S_%f")
     if not os.path.exists(counterfactual_explanation_subgraph_path):
         os.makedirs(counterfactual_explanation_subgraph_path)
 
@@ -752,6 +780,22 @@ if __name__ == '__main__':
     target_node_list, target_node_list1 = select_test_nodes(dataset_name, attack_type, idx_test, pre_output, labels)
     target_node_list = target_node_list + target_node_list1
     target_node_list.sort()
+    if PROFILE_MODE:
+        rng = np.random.default_rng(2026)
+
+        if len(target_node_list) > PROFILE_NODES:
+            target_node_list = sorted(
+                rng.choice(
+                    target_node_list,
+                    size=PROFILE_NODES,
+                    replace=False
+                ).tolist()
+            )
+
+        print(
+            f"[PROFILE] Sampling {len(target_node_list)} "
+            f"targets from the selected test nodes"
+        )
 
     print(f"Test nodes number: {len(target_node_list)}, incorrect: {len(target_node_list1)}")
     # target_node_list = target_node_list[10:20]
@@ -764,6 +808,18 @@ if __name__ == '__main__':
     cfexp_subgraph = {}
     time_list = []
     mis_cases = 0
+    if PROFILE_MODE:
+        profile_csv_path = os.path.join(counterfactual_explanation_subgraph_path, "profiling.csv")
+        profile_fields = [
+            "dataset", "seed", "device", "target_node", "success", "epochs",
+            "explanation_size", "subgraph_s", "attack_s", "setup_s",
+            "optimization_s", "pruning_s", "explain_s",
+            "postprocess_s", "core_total_s", "end_to_end_s"
+        ]
+        with open(profile_csv_path, "w", newline="", encoding="utf-8") as f:
+            csv.DictWriter(f, fieldnames=profile_fields).writeheader()
+        print(f"[PROFILE] CSV: {profile_csv_path}")
+
     checkpoint_dir = os.path.join(
         base_path, "progress",
         f"{dataset_name}_{test_model}_seed{SEED_NUM}_k{MAX_EDITS}_e{NUM_EPOCHS_AC}_pr{int(PRUNING)}"
@@ -776,7 +832,7 @@ if __name__ == '__main__':
             checkpoint_dir, f"node_{int(target_node)}.pkl"
         )
 
-        if os.path.exists(checkpoint):
+        if not PROFILE_MODE and os.path.exists(checkpoint):
             with open(checkpoint, "rb") as f:
                 saved = pickle.load(f)
             cf_example = saved["data"]
@@ -792,21 +848,45 @@ if __name__ == '__main__':
                 output_idx=idx_test
             )
 
-            temporary = checkpoint + ".tmp"
-            with open(temporary, "wb") as f:
-                pickle.dump({
-                    "data": cf_example,
-                    "time_cost": time_cost,
-                    "subgraph": subgraph
-                }, f)
-            os.replace(temporary, checkpoint)
+            if not PROFILE_MODE:
+                temporary = checkpoint + ".tmp"
+                with open(temporary, "wb") as f:
+                    pickle.dump({
+                        "data": cf_example,
+                        "time_cost": time_cost,
+                        "subgraph": subgraph
+                    }, f)
+                os.replace(temporary, checkpoint)
         print("Time for {} epochs of one example: {:.4f}s".format(NUM_EPOCHS_AC, time_cost))
         time_list.append(time_cost)
         cfexp_subgraph[target_node] = subgraph if cf_example['success'] else None
         test_cf_examples.append({"data": cf_example, "time_cost": time_cost})
         if cf_example['success']:
             mis_cases += 1
-        # break
+
+        if PROFILE_MODE:
+            metrics = cf_example["profile_metrics"]
+            row = {
+                "dataset": dataset_name,
+                "seed": SEED_NUM,
+                "device": str(device),
+                "target_node": int(target_node),
+                "success": int(bool(cf_example["success"])),
+                "epochs": metrics["epochs"],
+                "explanation_size": cf_example["explanation_size"],
+                "subgraph_s": metrics["subgraph"],
+                "attack_s": metrics["attack"],
+                "setup_s": metrics["setup"],
+                "optimization_s": metrics["optimization_s"],
+                "pruning_s": metrics["pruning_s"],
+                "explain_s": metrics["explain"],
+                "postprocess_s": metrics["postprocess"],
+                "core_total_s": metrics["total"],
+                "end_to_end_s": metrics["end_to_end"],
+            }
+            # Append each completed target so partial runs retain measured data.
+            with open(profile_csv_path, "a", newline="", encoding="utf-8") as f:
+                csv.DictWriter(f, fieldnames=profile_fields).writerow(row)
     print("Total time elapsed: {:.4f}min".format((time.time() - start_0) / 60))
     print("Number of CF examples found: {}/{}".format(mis_cases, len(target_node_list)))
 

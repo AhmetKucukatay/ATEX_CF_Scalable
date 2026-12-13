@@ -8,6 +8,7 @@
 # @Software : PyCharm
 # @Desc     :
 """
+import time
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -132,10 +133,6 @@ class ACExplainer:
             if name.endswith("weight") or name.endswith("bias") or name.endswith("att_src") or name.endswith("att_dst") or name.endswith("att_edge"):
             # if name.endswith("weight") or name.endswith("bias"):
                 param.requires_grad = False
-        for name, param in self.model.named_parameters():
-            print("orig model requires_grad: ", name, param.requires_grad)
-        for name, param in self.cf_model.named_parameters():
-            print("cf model requires_grad: ", name, param.requires_grad)
 
         # Optimizer settings
         if self.optimizer_type == "SGD" and self.n_momentum == 0.0:
@@ -166,14 +163,17 @@ class ACExplainer:
         best_plau_loss_1 = None
 
         self.cf_model.eval()  # The counterfactual model g training phase uses evaluation mode, freezing dropout and batchnorm
-
-        for epoch in tqdm(range(self.epoch)):
+        optimization_start = time.perf_counter()
+        epochs_run = 0
+        for epoch in range(self.epoch):
+            epochs_run += 1
             # print(f"\n######## epoch: {epoch + 1} #############")
             self.cf_optimizer.zero_grad()
 
             # forward propagation
             output = self.cf_model.forward(self.sub_feat, self.extended_sub_adj)  # Differentiable prediction
             output_actual = self.cf_model.forward_prediction(self.sub_feat)  # discrete forecast
+            
 
             y_pred_new = torch.argmax(output[self.node_idx])
             y_pred_new_actual = torch.argmax(output_actual[self.node_idx])
@@ -187,26 +187,17 @@ class ACExplainer:
             # Backpropagation
             total_loss.backward()
 
-            # Check mask parameter gradient
-            print("M.grad:", self.cf_model.get_mask_parameters().grad)
-            if self.cf_model.get_mask_parameters().grad is not None:
-                print(f"Mask grad norm: {self.cf_model.get_mask_parameters().grad.norm().item()}")
-
-            clip_grad_norm_(self.cf_model.parameters(), 2.0)  # Clipping gradient magnitude
+            clip_grad_norm_(self.cf_model.parameters(), 2.0)
             self.cf_optimizer.step()
-            # if epoch % 20 == 0:
-            print('Target node: {}'.format(self.target_node),
-                  'New idx: {}'.format(self.node_idx),
-                  'Epoch: {:04d}'.format(epoch + 1),
-                  'loss: {:.4f}'.format(total_loss.item()),
-                  'pred loss: {:.4f}'.format(pred_loss.item()),
-                  'dist loss: {:.4f}'.format(dist_loss.item()),
-                  'plau loss: {:.4f}'.format(plau_loss.item()))
-            print('Output: {}\n'.format(output[self.node_idx].data),
-                  'Output nondiff: {}\n'.format(output_actual[self.node_idx].data),
-                  'orig pred: {}, new pred: {}, new pred nondiff: {}'.format(self.y_pred_orig, y_pred_new,
-                                                                             y_pred_new_actual))
-            print(" ")
+
+            # Minimal logging to avoid I/O skewing per-epoch profiling.
+            if epoch == 0 or (epoch + 1) % 50 == 0:
+                print(
+                    f"[EPOCH] Node {self.target_node} | "
+                    f"{epoch + 1}/{self.epoch} | "
+                    f"loss={total_loss.item():.4f}"
+                )
+
             # Early stop inspection
             if y_pred_new_actual != self.y_pred_orig and total_loss.item() < best_loss:
                 best_loss = total_loss.item()
@@ -227,12 +218,17 @@ class ACExplainer:
             if no_improve > 20:  # Stop early
                 break
             self.scheduler.step()
-
+        
+        optimization_time = time.perf_counter() - optimization_start
+        pruning_time = 0.0
         print("Start minimality pruning")
         if best_delta_A is not None:
             # post-pruning
             if PRUNING:
-                pruned_delta_A = self.minimality_pruning(best_delta_A, perturb_layer, full_mask)
+                prune_start = time.perf_counter()
+                pruned_delta_A = self.minimality_pruning(
+                    best_delta_A, perturb_layer, full_mask
+                )
                 final_result = {
                     "success": True,
                     "delta_A": pruned_delta_A,  # Perturbation after using pruning
@@ -244,6 +240,7 @@ class ACExplainer:
                     "new_pred": self._validate_pruning(pruned_delta_A, perturb_layer),  # Validate predictions
                     "plau_loss": best_plau_loss
                 }
+                pruning_time = time.perf_counter() - prune_start
             else:
                 final_result = {
                     "success": True,
@@ -264,6 +261,17 @@ class ACExplainer:
             }
 
         print("Finish minimality pruning")
+        final_result["profile_metrics"] = {
+            "epochs": epochs_run,
+            "optimization_s": optimization_time,
+            "pruning_s": pruning_time,
+        }
+        print(
+            f"[PROFILE-INNER] Target {self.target_node} | "
+            f"Epochs: {epochs_run} | "
+            f"Optimization: {optimization_time:.4f}s | "
+            f"Pruning: {pruning_time:.4f}s"
+        )
 
         return final_result
 
