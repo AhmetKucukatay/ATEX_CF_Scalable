@@ -391,16 +391,9 @@ def init_parallel_worker(state):
     torch.set_num_threads(1)
     _worker_state = state
     if state.get("rebuild_worker_data", False):
-        if state["dataset_name"] != "BA-SHAPES":
-            raise NotImplementedError(
-                "Worker-local initialization currently supports BA-SHAPES only"
-            )
-
-        _worker_state["data"] = BAShapesDataset(state["pyg_data"])
-
-        _worker_state["df_orbit"] = OrbitTableGenerator(
-            state["dataset_name"]
-        ).generate_orbit_table()
+        with open(state["worker_data_path"], "rb") as f:
+            (_worker_state["data"], _worker_state["df_orbit"],
+             _worker_state["idx_test"]) = pickle.load(f)
     init_end = time.perf_counter()
 
     print(
@@ -737,10 +730,13 @@ if __name__ == '__main__':
     np.random.seed(SEED_NUM)
     torch.manual_seed(SEED_NUM)
     PROFILE_MODE = True
-    PROFILE_NODES = 50
-    PARALLEL_MODE = True
-    NUM_WORKERS = 4
-    SCHEDULING = "dynamic"
+    PROFILE_NODES = int(os.environ.get("ATEX_NODES", "12"))
+    RUN_MODE = os.environ.get("ATEX_MODE", "parallel")  # "parallel" or "sequential"
+    PARALLEL_MODE = True  # both modes run through the block below
+    NUM_WORKERS = int(os.environ.get("ATEX_WORKERS", "4"))
+    SCHEDULING = os.environ.get("ATEX_SCHED", "dynamic")
+    SEQ_THREADS = int(os.environ.get("ATEX_SEQ_THREADS", "1"))  # 0 = PyTorch default
+    RUN_TAG = os.environ.get("ATEX_TAG", "r0")
 
     time_name = datetime.now().strftime("%Y-%m-%d")
     # counterfactual explanation subgraph path
@@ -935,66 +931,104 @@ if __name__ == '__main__':
             "output_dir": counterfactual_explanation_subgraph_path,
             "seed": SEED_NUM,
         }
-        USE_WORKER_LOCAL_DATA = True
+        USE_WORKER_LOCAL_DATA = (RUN_MODE == "parallel"
+                                 and os.environ.get("ATEX_LOCAL", "1") == "1")
+
+        start_parallel = time.perf_counter()
 
         if USE_WORKER_LOCAL_DATA:
+            worker_data_path = os.path.join(
+                counterfactual_explanation_subgraph_path,
+                "worker_data.pkl"
+            )
+
+            with open(worker_data_path, "wb") as f:
+                pickle.dump(
+                    (data, df_orbit, idx_test),
+                    f,
+                    protocol=pickle.HIGHEST_PROTOCOL
+                )
+
             worker_state.pop("data")
             worker_state.pop("df_orbit")
+            worker_state.pop("idx_test")
+            worker_state["worker_data_path"] = worker_data_path
             worker_state["rebuild_worker_data"] = True
         
 
         print(f"[PARALLEL] Nodes: {parallel_nodes}")
-        start_parallel = time.perf_counter()
+       
         worker_state["benchmark_start"] = start_parallel
+        if RUN_MODE == "parallel":
+            from multiprocessing.reduction import ForkingPickler
+            print(
+                f"[SIZE] worker_state total: "
+                f"{len(ForkingPickler.dumps(worker_state)) / 1024:.1f} KB",
+                flush=True
+            )
         results_by_node = {}
 
-        context = mp.get_context("spawn")
-        
-        with ProcessPoolExecutor(
-            max_workers=NUM_WORKERS,
-            mp_context=context,
-            initializer=init_parallel_worker,
-            initargs=(worker_state,)
-        ) as executor:
+        if RUN_MODE == "sequential":
+            if SEQ_THREADS > 0:
+                torch.set_num_threads(SEQ_THREADS)
+            _worker_state = worker_state
+            for node in parallel_nodes:
+                result = run_parallel_node(node)
+                results_by_node[node] = result
+                print(
+                    f"[DONE] Node {node} | "
+                    f"Success: {result['success']} | "
+                    f"Time: {result['time_cost']:.3f}s"
+                )
+        else:
+            context = mp.get_context("spawn")
 
-            if SCHEDULING == "dynamic":
-                futures = [
-                    executor.submit(run_parallel_node, node)
-                    for node in parallel_nodes
-                ]
-
-            elif SCHEDULING == "static":
-                chunks = [
-                    parallel_nodes[i::NUM_WORKERS]
-                    for i in range(NUM_WORKERS)
-                ]
-
-                print(f"[STATIC] Chunk sizes: {[len(c) for c in chunks]}")
-
-                futures = [
-                    executor.submit(run_static_chunk, chunk)
-                    for chunk in chunks if chunk
-                ]
-
-            else:
-                raise ValueError(f"Unknown scheduling: {SCHEDULING}")
-
-            for future in as_completed(futures):
-                batch = future.result()
+            with ProcessPoolExecutor(
+                max_workers=NUM_WORKERS,
+                mp_context=context,
+                initializer=init_parallel_worker,
+                initargs=(worker_state,)
+            ) as executor:
 
                 if SCHEDULING == "dynamic":
-                    batch = [batch]
+                    futures = [
+                        executor.submit(run_parallel_node, node)
+                        for node in parallel_nodes
+                    ]
 
-                for result in batch:
-                    node = result["target_node"]
-                    results_by_node[node] = result
+                elif SCHEDULING == "static":
+                    chunks = [
+                        parallel_nodes[i::NUM_WORKERS]
+                        for i in range(NUM_WORKERS)
+                    ]
 
-                    print(
-                        f"[DONE] Node {node} | "
-                        f"Success: {result['success']} | "
-                        f"Time: {result['time_cost']:.3f}s"
-                    )
+                    print(f"[STATIC] Chunk sizes: {[len(c) for c in chunks]}")
 
+                    futures = [
+                        executor.submit(run_static_chunk, chunk)
+                        for chunk in chunks if chunk
+                    ]
+
+                else:
+                    raise ValueError(f"Unknown scheduling: {SCHEDULING}")
+
+                for future in as_completed(futures):
+                    batch = future.result()
+
+                    if SCHEDULING == "dynamic":
+                        batch = [batch]
+
+                    for result in batch:
+                        node = result["target_node"]
+                        results_by_node[node] = result
+
+                        print(
+                            f"[DONE] Node {node} | "
+                            f"Success: {result['success']} | "
+                            f"Time: {result['time_cost']:.3f}s"
+                        )
+        if USE_WORKER_LOCAL_DATA:
+            os.remove(worker_data_path)
         elapsed = time.perf_counter() - start_parallel
 
         print(f"[PARALLEL] Wall-clock time: {elapsed:.3f}s")
@@ -1049,12 +1083,15 @@ if __name__ == '__main__':
                 f"[MEM-WORKER] PID {pid} | "
                 f"Max sampled USS: {max_uss:.2f} MB"
             )
-        result_path = os.path.join(
-            base_path,
-            "profiling",
-            f"results_{SCHEDULING}_{NUM_WORKERS}w_"
-            f"local{int(USE_WORKER_LOCAL_DATA)}.json"
-        )
+        if RUN_MODE == "sequential":
+            mode_name = f"seq_t{SEQ_THREADS}"
+        else:
+            mode_name = (f"{SCHEDULING}_{NUM_WORKERS}w_"
+                         f"local{int(USE_WORKER_LOCAL_DATA)}")
+        run_name = (f"{dataset_name}_{len(parallel_nodes)}n_seed{SEED_NUM}_"
+                    f"{mode_name}_{RUN_TAG}")
+        result_path = os.path.join(base_path, "profiling",
+                                   f"results_{run_name}.json")
 
         records = []
 
@@ -1073,13 +1110,49 @@ if __name__ == '__main__':
                     [int(u), int(v)]
                     for u, v in result["removed_edges"]
                 ],
-                "epochs": result["profile_metrics"]["epochs"]
+                "epochs": result["profile_metrics"]["epochs"],
+                "worker_pid": result["worker_pid"],
+                "start_s": result["task_start"] - start_parallel,
+                "end_s": result["task_end"] - start_parallel,
             })
 
         with open(result_path, "w", encoding="utf-8") as f:
             json.dump(records, f, indent=2)
 
         print(f"[RESULTS] Saved: {result_path}")
+        workers_started = max(
+            min(t["task_start"] for t in tasks)
+            for tasks in worker_results.values()
+        ) - start_parallel
+        summary = {
+            "run": run_name,
+            "dataset": dataset_name,
+            "nodes": len(parallel_nodes),
+            "mode": RUN_MODE,
+            "workers": NUM_WORKERS if RUN_MODE == "parallel" else 1,
+            "scheduling": SCHEDULING if RUN_MODE == "parallel" else "-",
+            "local_data": int(USE_WORKER_LOCAL_DATA),
+            "torch_threads": torch.get_num_threads(),
+            "tag": RUN_TAG,
+            "wall_clock_s": round(elapsed, 3),
+            "first_task_start_s": round(earliest_start - start_parallel, 3),
+            "all_workers_started_s": round(workers_started, 3),
+            "total_busy_s": round(sum(r["task_end"] - r["task_start"]
+                                      for r in results_by_node.values()), 3),
+            "successes": sum(r["success"] for r in results_by_node.values()),
+            "max_uss_mb": round(max(r["uss_mb"]
+                                    for r in results_by_node.values()), 1),
+            "process_total_s": round(time.time()
+                                     - psutil.Process().create_time(), 3),
+        }
+        summary_path = os.path.join(base_path, "profiling", "benchmark_runs.csv")
+        new_file = not os.path.exists(summary_path)
+        with open(summary_path, "a", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(summary))
+            if new_file:
+                writer.writeheader()
+            writer.writerow(summary)
+        print(f"[SUMMARY] {summary}", flush=True)
 
         sys.exit(0)
     # Get CF examples in test set
