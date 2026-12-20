@@ -2,18 +2,21 @@
 1) HAO homophily: skipped, node features carry no information on this dataset
 
 ================ 2) GAE link plausibility (higher = more plausible)
-GAE test AUC (held-out edges vs random non-edges): 0.766   [one-hot node ids as features]
-reference: held-out real edges mean p = 0.695   random non-edges mean p = 0.492
+GAE test AUC (held-out edges vs random non-edges): 0.794   [one-hot node ids as features]
+reference: held-out real edges mean p = 0.722   random non-edges mean p = 0.495
                                              n add  p(added)  n rem  1-p(removed)
 results_BA-SHAPES_50n_seed104_seq_t1_r1
-  explanations                                  50     0.407      9         0.185
-  random edits (same size)                      50     0.490      9         0.210
+  explanations                                  50     0.417      9         0.159
+  random edits (same size)                      50     0.470      9         0.186
 results_BA-SHAPES_50n_seed104_seq_t1_abl_attack_exact
-  explanations                                  45     0.383      9         0.185
-  random edits (same size)                      45     0.538      9         0.167
+  explanations                                  45     0.414      9         0.159
+  random edits (same size)                      45     0.497      9         0.138
 results_BA-SHAPES_50n_seed104_seq_t1_abl_local_only
-  explanations                                  45     0.792      3         0.043
-  random edits (same size)                      45     0.483      3         0.043
+  explanations                                  45     0.795      3         0.044
+  random edits (same size)                      45     0.457      3         0.044
+results_BA-SHAPES_50n_seed104_seq_t1_abl_joint
+  explanations                                  46     0.711      0             -
+  random edits (same size)                      46     0.452      0             -
 results_BA-SHAPES_50n_seed104_seq_t1_staged_r2
-  explanations                                  48     0.780      8         0.111
-  random edits (same size)                      48     0.517      8         0.081
+  explanations                                  48     0.770      8         0.086
+  random edits (same size)                      48     0.492      8         0.134

@@ -1,15 +1,15 @@
 ﻿
 ================ paper metrics on the FULL graph: BA-SHAPES
-                                              r1     staged_r2 _attack_exact bl_local_only
-successes (recorded)                          43            45            45            40
-Misclassification (full graph)             0.720         0.900         0.900         0.800
-  of which recorded as failed                  0             0             0             0
-Fidelity                                  0.2175        0.2235        0.2490        0.1523
-Explanation size E                          1.37          1.24          1.20          1.20
-  E+ (added)                                1.16          1.07          1.00          1.12
-  E- (removed)                              0.21          0.18          0.20          0.07
-Plausibility (paper code)                  0.814         0.738         0.816         0.721
-Plausibility (paper eq., corrected)         0.555         0.358         0.594         0.315
-  degree term (mean, lower=better)         0.471         0.511         0.419         0.533
-  motif term (mean, lower=better)          0.297         1.046         0.269         1.163
-Time per target (s)                         1.00          2.53          1.40          1.57
+                                              r1     staged_r2 _attack_exact bl_local_only     abl_joint
+successes (recorded)                          43            45            45            40            42
+Misclassification (full graph)             0.720         0.900         0.900         0.800         0.840
+  of which recorded as failed                  0             0             0             0             0
+Fidelity                                  0.2175        0.2235        0.2490        0.1523        0.1740
+Explanation size E                          1.37          1.24          1.20          1.20          1.10
+  E+ (added)                                1.16          1.07          1.00          1.12          1.10
+  E- (removed)                              0.21          0.18          0.20          0.07          0.00
+Plausibility (paper code)                  0.814         0.738         0.816         0.721         0.730
+Plausibility (paper eq., corrected)         0.555         0.358         0.594         0.315         0.396
+  degree term (mean, lower=better)         0.471         0.511         0.419         0.533         0.511
+  motif term (mean, lower=better)          0.297         1.046         0.269         1.163         0.920
+Time per target (s)                         1.00          2.53          1.40          1.57          2.14
