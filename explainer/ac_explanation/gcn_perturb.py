@@ -16,7 +16,7 @@ from deeprobust.graph.defense import GraphConvolution
 import numpy as np
 
 from utilty.utils import normalize_adj, get_degree_matrix, compute_deg_diff, compute_motif_viol, compute_feat_sim
-from config.config import TEST_MODEL
+from config.config import TEST_MODEL, LAMBDA_LINK
 from torch_geometric.nn import GINConv, SAGEConv, APPNP, GraphConv, TransformerConv, GATConv
 from torch.nn import Linear, Sequential, BatchNorm1d, ReLU, Dropout
 from torch_geometric.utils import dense_to_sparse
@@ -65,7 +65,7 @@ class SignedMaskPerturbation(nn.Module):
         mask_init_values = []
         mask_index = 0
 
-        [node_index, attack_nodes, node_dict] = self.node_num_l_hop
+        node_index, attack_nodes, node_dict = self.node_num_l_hop[:3]
         attack_nodes_idx = [node_dict[ad] for ad in attack_nodes]
         lhop_node_index = [node_dict[ni] for ni in node_index]
 
@@ -307,6 +307,9 @@ class GNNPerturb(nn.Module):
         self.dataset_name = dataset_name
         self.heads = heads
         self.C = C
+        # Our extension: link-implausibility weights per subgraph node (None = original ATEX-CF)
+        self.link_w = node_num_l_hop[3] if len(node_num_l_hop) > 3 else None
+        self.lambda_link = LAMBDA_LINK
 
         # Disturbance layer
         print(f"Input extended_sub_adj.requires_grad: {extended_sub_adj.requires_grad}")
@@ -483,8 +486,17 @@ class GNNPerturb(nn.Module):
         else:
             plau_loss = self.compute_plausibility_loss()
 
+         # Our extension: link-plausibility loss = sum over target non-edges of cf_adj[v, i] / (1 + CN(v, i))
+        if self.link_w is not None and self.lambda_link > 0:
+            non_edge = (self.extended_sub_adj[self.node_idx] == 0).float()
+            non_edge[self.node_idx] = 0.0
+            link_loss = torch.sum(cf_adj[self.node_idx] * non_edge * self.link_w)
+        else:
+            link_loss = torch.tensor(0.0)
+
         # weighted total loss
-        total_loss = self.lambda_pred * pred_loss + self.lambda_dist * dist_loss + self.lambda_plau * plau_loss
+        total_loss = self.lambda_pred * pred_loss + self.lambda_dist * dist_loss + self.lambda_plau * plau_loss \
+            + self.lambda_link * link_loss
 
         return total_loss, pred_loss, dist_loss, plau_loss, cf_adj, self.delta_A, self.perturb_layer, self.full_mask
 

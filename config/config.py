@@ -271,6 +271,15 @@ TAU_C = 0  # Clustering coefficient change tolerance threshold 0
 PRUNING = True  # Posthoc Pruning
 C = 1.0  # asymmetric cost for edge addition
 
+
+# ---- Our extension: local, link-plausible edge additions (off by default = original ATEX-CF)
+# ATEX_CAND=attack : addition candidates are GOttack's attack nodes only (original)
+# ATEX_CAND=local  : attack nodes + the target's 2-hop non-neighbours, plus a link-plausibility loss
+CAND_MODE = os.environ.get("ATEX_CAND", "attack")  # "attack" (original) | "local" | "staged"
+LOCAL_CANDIDATES = CAND_MODE == "local"
+N_LOCAL_CAND = int(os.environ.get("ATEX_NLOCAL", "20"))  # max 2-hop candidates per target, ranked by common neighbours
+LAMBDA_LINK = float(os.environ.get("ATEX_LINK", "0.5"))  # weight of the link-plausibility loss
+
 ################ Evaluation Metrics ################################
 k = 1  # 1
 ####################################################################

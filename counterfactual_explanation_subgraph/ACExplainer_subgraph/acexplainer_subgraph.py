@@ -181,103 +181,121 @@ def generate_acexplainer_subgraph(df_orbit,
     node_index = node_index.tolist()
 
     # 3. Build an extended node set (l-hop node + attack node)
-    extended_nodes = list(set(node_index + attack_nodes))
-    extended_nodes.sort()
-
-    # 4. Efficiently create the adjacency matrix and original mask matrix of the extended subgraph
-    # extended_adj, original_adj_mask = networkx_create_extended_adj(extended_nodes, pyg_data.edge_index)
-    adj_dense = data.adj.toarray()
-    extended_adj = adj_dense[np.ix_(extended_nodes, extended_nodes)]
-    extended_adj = torch.tensor(extended_adj, dtype=torch.float, requires_grad=True)
-
-    # 5. Extract features of extended subgraphs
-    if dataset_name == "ogbn-arxiv":
-        extended_global_nodes = [new_idx_map_tgt_node[i] for i in extended_nodes]
-        extended_feat = pyg_data.x[extended_global_nodes]
+    # Our extension (ATEX_CAND): "attack" = original ATEX-CF; "local" = attack + 2-hop candidates
+    # with link loss; "staged" = stage 1 uses only the target's 2-hop non-neighbours as addition
+    # candidates; stage 2 (only if stage 1 fails) uses GOttack's attack nodes together with their
+    # 2-hop neighbourhoods, so that the effect of every candidate is computed exactly.
+    # Ablations: "attack_exact" = stage 2 alone, "local_only" = stage 1 alone,
+    # "joint" = local and attack candidates in one stage (exact, no link loss).
+    if CAND_MODE in ("staged", "local_only", "joint") and dataset_name != "ogbn-arxiv":
+        local_nodes = two_hop_candidates(data.adj, target_node, N_LOCAL_CAND)
+    if CAND_MODE == "staged" and dataset_name != "ogbn-arxiv":
+        stages = [("local", local_nodes, k_hop_nodes(data.adj, local_nodes, 2)),
+                  ("attack_exact", attack_nodes, k_hop_nodes(data.adj, attack_nodes, 2))]
+    elif CAND_MODE == "attack_exact" and dataset_name != "ogbn-arxiv":
+        stages = [("attack_exact", attack_nodes, k_hop_nodes(data.adj, attack_nodes, 2))]
+    elif CAND_MODE == "local_only" and dataset_name != "ogbn-arxiv":
+        stages = [("local", local_nodes, k_hop_nodes(data.adj, local_nodes, 2))]
+    elif CAND_MODE == "joint" and dataset_name != "ogbn-arxiv":
+        joint_nodes = list(dict.fromkeys(local_nodes + list(attack_nodes)))
+        stages = [("joint", joint_nodes, k_hop_nodes(data.adj, joint_nodes, 2))]
     else:
-        extended_feat = pyg_data.x[extended_nodes]
+        stages = [("attack", attack_nodes, [])]
+    stage_used = None
+    for stage_name, stage_cands, stage_extra in stages:
+        extended_nodes = list(set(node_index + stage_cands + stage_extra))
+        extended_nodes.sort()
 
-    # 6. Find the new index of the target node in the extended subgraph
-    target_node_idx = extended_nodes.index(target_node)
-    node_dict = {int(orig_id): idx for idx, orig_id in enumerate(extended_nodes)}
-    if dataset_name == "ogbn-arxiv":
-        node_index_1, _, _, _ = k_hop_subgraph(
-            node_idx=target_node,
-            num_hops=1,
-            edge_index=sub_edge_index,
-            relabel_nodes=True,
-            num_nodes=sub_edge_index.max() + 1
+        # 4. Efficiently create the adjacency matrix and original mask matrix of the extended subgraph
+        adj_dense = data.adj.toarray()
+        extended_adj = adj_dense[np.ix_(extended_nodes, extended_nodes)]
+        extended_adj = torch.tensor(extended_adj, dtype=torch.float, requires_grad=True)
+
+        # 5. Extract features of extended subgraphs
+        if dataset_name == "ogbn-arxiv":
+            extended_global_nodes = [new_idx_map_tgt_node[i] for i in extended_nodes]
+            extended_feat = pyg_data.x[extended_global_nodes]
+        else:
+            extended_feat = pyg_data.x[extended_nodes]
+
+        # 6. Find the new index of the target node in the extended subgraph
+        target_node_idx = extended_nodes.index(target_node)
+        node_dict = {int(orig_id): idx for idx, orig_id in enumerate(extended_nodes)}
+        if dataset_name == "ogbn-arxiv":
+            node_index_1, _, _, _ = k_hop_subgraph(
+                node_idx=target_node,
+                num_hops=1,
+                edge_index=sub_edge_index,
+                relabel_nodes=True,
+                num_nodes=sub_edge_index.max() + 1
+            )
+        else:
+            node_index_1, _, _, _ = k_hop_subgraph(
+                node_idx=target_node,
+                num_hops=1,
+                edge_index=pyg_data.edge_index,
+                relabel_nodes=True,
+                num_nodes=pyg_data.edge_index.max() + 1
+            )
+        node_index_1 = node_index_1.tolist()
+        add_candidates = list(stage_cands)
+        link_w = None
+        if CAND_MODE == "local" and dataset_name != "ogbn-arxiv":
+            add_candidates, link_w = local_addition_candidates(
+                data.adj, target_node, attack_nodes, extended_nodes, N_LOCAL_CAND)
+        node_num_l_hop = [node_index_1, add_candidates, node_dict, link_w]
+
+        # 7. Create an interpreter
+        if dataset_name == "ogbn-arxiv":
+            y_pred_orig = output.argmax(dim=1)[output_idx.index(target_node_val)]
+        else:
+            y_pred_orig = output.argmax(dim=1)[target_node]
+
+        explainer = ACExplainer(
+            model=gnn_model,
+            target_node=target_node,
+            node_idx=target_node_idx,
+            node_num_l_hop=node_num_l_hop,
+            extended_sub_adj=extended_adj,
+            sub_feat=extended_feat,
+            sub_labels=data.labels[extended_nodes],
+            y_pred_orig=y_pred_orig,
+            nclass=data.labels.max().item() + 1,
+            nhid=nhid,
+            dropout=dropout,
+            lambda_pred=LAMBDA_PRED,
+            lambda_dist=LAMBDA_DIST,
+            lambda_plau=LAMBDA_PLAU,
+            epoch=NUM_EPOCHS_AC,
+            optimizer=OPTIMIZER_AC,
+            n_momentum=N_Momentum_AC,
+            lr=LEARNING_RATE_AC,
+            top_k=MAX_EDITS,
+            C=C,
+            tau_plus=TAU_PLUS,
+            tau_minus=TAU_MINUS,
+            α1=α1,
+            α2=α2,
+            α3=α3,
+            α4=α4,
+            tau_c=TAU_C,
+            device=device,
+            gcn_layer=gcn_layer,
+            with_bias=with_bias,
+            test_model=test_model,
+            heads=heads,
+            dataset_name=dataset_name
         )
-    else:
-        node_index_1, _, _, _ = k_hop_subgraph(
-            node_idx=target_node,
-            num_hops=1,
-            edge_index=pyg_data.edge_index,
-            relabel_nodes=True,
-            num_nodes=pyg_data.edge_index.max() + 1
-        )
-    node_index_1 = node_index_1.tolist()
-    node_num_l_hop = [node_index_1, attack_nodes, node_dict]
-
-    # # test model log-probability output is same to original prediction output
-    # if dataset_name == "ogbn-arxiv":
-    #     print("Output original model, full adj: {}".format(output[output_idx.index(target_node_val)]))
-    #     norm_sub_adj = normalize_adj(extended_adj)
-    #     print("Output original model, sub adj: {}".format(
-    #         gnn_model.forward(extended_feat, norm_sub_adj)[target_node_idx]))
-    # else:
-    #     print("Output original model, full adj: {}".format(output[target_node]))
-    #     norm_sub_adj = normalize_adj(extended_adj)
-    #     print("Output original model, sub adj: {}".format(gnn_model.forward(extended_feat, norm_sub_adj)[target_node_idx]))
-
-    # 7. Create an interpreter
-    if dataset_name == "ogbn-arxiv":
-        y_pred_orig = output.argmax(dim=1)[output_idx.index(target_node_val)]
-    else:
-        y_pred_orig = output.argmax(dim=1)[target_node]
-
-    explainer = ACExplainer(
-        model=gnn_model,
-        target_node=target_node,
-        node_idx=target_node_idx,
-        node_num_l_hop=node_num_l_hop,
-        extended_sub_adj=extended_adj,
-        sub_feat=extended_feat,
-        sub_labels=data.labels[extended_nodes],
-        y_pred_orig=y_pred_orig,
-        nclass=data.labels.max().item() + 1,
-        nhid=nhid,
-        dropout=dropout,
-        lambda_pred=LAMBDA_PRED,
-        lambda_dist=LAMBDA_DIST,
-        lambda_plau=LAMBDA_PLAU,
-        epoch=NUM_EPOCHS_AC,
-        optimizer=OPTIMIZER_AC,
-        n_momentum=N_Momentum_AC,
-        lr=LEARNING_RATE_AC,
-        top_k=MAX_EDITS,
-        C=C,
-        tau_plus=TAU_PLUS,
-        tau_minus=TAU_MINUS,
-        α1=α1,
-        α2=α2,
-        α3=α3,
-        α4=α4,
-        tau_c=TAU_C,
-        device=device,
-        gcn_layer=gcn_layer,
-        with_bias=with_bias,
-        test_model=test_model,
-        heads=heads,
-        dataset_name=dataset_name
-    )
-    t_setup = time.perf_counter()
-    # 8. Training the interpreter
-    
-    print("Start cf generating!")
-    result = explainer.explain()
+        t_setup = time.perf_counter()
+        # 8. Training the interpreter
+        print(f"Start cf generating! (stage: {stage_name}, candidates: {len(add_candidates)}, "
+              f"subgraph nodes: {len(extended_nodes)})")
+        result = explainer.explain()
+        stage_used = stage_name
+        if result['success']:
+            break
     t_explain = time.perf_counter()
-    print("Finish cf generating!")
+    print(f"Finish cf generating! (stage used: {stage_used})")
 
     profile = {
         "subgraph": t_subgraph - profile_start,
@@ -572,6 +590,55 @@ def get_attack_nodes(dataset_name, attack_model, df_orbit, target_node, data, me
 
     else:
         return list(range(top_t))
+
+
+def local_addition_candidates(adj, target_node, attack_nodes, extended_nodes, n_local):
+    """Our extension. Adds the target's 2-hop non-neighbours as edge-addition candidates.
+    Their neighbours lie inside the (l+1)-hop subgraph, so the effect of adding an edge to
+    them is computed exactly on the subgraph. They are ranked by the number of common
+    neighbours (CN) with the target in the full graph and at most n_local are kept.
+    Also returns a link-implausibility weight w_i = 1 / (1 + CN(target, i)) for every
+    node of the extended subgraph (1 for GOttack's far attack nodes, smaller for local ones)."""
+    import scipy.sparse as sp
+    A = sp.csr_matrix(adj)
+    A.data = np.ones_like(A.data)
+    neighbours = set(A.indices[A.indptr[target_node]:A.indptr[target_node + 1]].tolist())
+    cn = np.asarray(A[target_node].dot(A).todense()).ravel()  # common neighbours with the target
+    two_hop = [i for i in np.nonzero(cn > 0)[0].tolist()
+               if i != target_node and i not in neighbours]
+    two_hop.sort(key=lambda i: (-cn[i], i))
+    candidates = list(dict.fromkeys(list(attack_nodes) + two_hop[:n_local]))
+    link_w = torch.tensor([1.0 / (1.0 + cn[i]) for i in extended_nodes], dtype=torch.float32)
+    return candidates, link_w
+
+
+def two_hop_candidates(adj, target_node, n_local):
+    """Our extension. The target's 2-hop non-neighbours, ranked by the number of common
+    neighbours with the target in the full graph (ties by node id); at most n_local."""
+    import scipy.sparse as sp
+    A = sp.csr_matrix(adj)
+    A.data = np.ones_like(A.data)
+    neighbours = set(A.indices[A.indptr[target_node]:A.indptr[target_node + 1]].tolist())
+    cn = np.asarray(A[target_node].dot(A).todense()).ravel()
+    two_hop = [i for i in np.nonzero(cn > 0)[0].tolist()
+               if i != target_node and i not in neighbours]
+    two_hop.sort(key=lambda i: (-cn[i], i))
+    return two_hop[:n_local]
+
+
+def k_hop_nodes(adj, nodes, k):
+    """Our extension. All nodes within k hops of any node in `nodes` (full graph)."""
+    import scipy.sparse as sp
+    A = sp.csr_matrix(adj)
+    seen = set(int(n) for n in nodes)
+    frontier = set(seen)
+    for _ in range(k):
+        nxt = set()
+        for u in frontier:
+            nxt.update(A.indices[A.indptr[u]:A.indptr[u + 1]].tolist())
+        frontier = nxt - seen
+        seen |= frontier
+    return sorted(seen)
 
 
 def has_edge(edge_index, node_i, node_j):
