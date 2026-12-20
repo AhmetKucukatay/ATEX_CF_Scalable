@@ -1,0 +1,939 @@
+[
+  {
+    "target_node": 6,
+    "success": false,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        6,
+        74
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 200,
+    "worker_pid": 20640,
+    "start_s": 0.039438200008589774,
+    "end_s": 11.349214100046083
+  },
+  {
+    "target_node": 11,
+    "success": false,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        11,
+        244
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 200,
+    "worker_pid": 20640,
+    "start_s": 11.362000600027386,
+    "end_s": 18.434137300006114
+  },
+  {
+    "target_node": 42,
+    "success": false,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        42,
+        74
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 200,
+    "worker_pid": 20640,
+    "start_s": 18.446956100000534,
+    "end_s": 23.12846510001691
+  },
+  {
+    "target_node": 71,
+    "success": false,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        71,
+        112
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 200,
+    "worker_pid": 20640,
+    "start_s": 23.141296399990097,
+    "end_s": 27.74185900000157
+  },
+  {
+    "target_node": 84,
+    "success": false,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        84,
+        112
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 200,
+    "worker_pid": 20640,
+    "start_s": 27.75468060001731,
+    "end_s": 32.14832760003628
+  },
+  {
+    "target_node": 147,
+    "success": true,
+    "explanation_size": 2,
+    "original_pred": 0,
+    "new_pred": 2,
+    "added_edges": [],
+    "removed_edges": [
+      [
+        23,
+        147
+      ],
+      [
+        30,
+        147
+      ]
+    ],
+    "epochs": 42,
+    "worker_pid": 20640,
+    "start_s": 32.16094349999912,
+    "end_s": 33.134879800025374
+  },
+  {
+    "target_node": 200,
+    "success": true,
+    "explanation_size": 3,
+    "original_pred": 0,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        112,
+        200
+      ]
+    ],
+    "removed_edges": [
+      [
+        1,
+        200
+      ],
+      [
+        69,
+        200
+      ]
+    ],
+    "epochs": 56,
+    "worker_pid": 20640,
+    "start_s": 33.14759880001657,
+    "end_s": 34.37166490004165
+  },
+  {
+    "target_node": 210,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 3,
+    "added_edges": [],
+    "removed_edges": [
+      [
+        3,
+        210
+      ]
+    ],
+    "epochs": 35,
+    "worker_pid": 20640,
+    "start_s": 34.38473340001656,
+    "end_s": 35.169814600027166
+  },
+  {
+    "target_node": 216,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [],
+    "removed_edges": [
+      [
+        168,
+        216
+      ]
+    ],
+    "epochs": 45,
+    "worker_pid": 20640,
+    "start_s": 35.18221400002949,
+    "end_s": 36.06462100002682
+  },
+  {
+    "target_node": 284,
+    "success": true,
+    "explanation_size": 3,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [],
+    "removed_edges": [
+      [
+        52,
+        284
+      ],
+      [
+        67,
+        284
+      ],
+      [
+        143,
+        284
+      ]
+    ],
+    "epochs": 136,
+    "worker_pid": 20640,
+    "start_s": 36.077731500030495,
+    "end_s": 38.02802540000994
+  },
+  {
+    "target_node": 321,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        153,
+        321
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 38.04050240002107,
+    "end_s": 38.81323070003418
+  },
+  {
+    "target_node": 323,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        323
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 38.82586670003366,
+    "end_s": 39.6179466000176
+  },
+  {
+    "target_node": 324,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        324
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 39.63068270002259,
+    "end_s": 40.411026100046
+  },
+  {
+    "target_node": 326,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        153,
+        326
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 40.423576100030914,
+    "end_s": 41.22847259999253
+  },
+  {
+    "target_node": 331,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        153,
+        331
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 41.24821079999674,
+    "end_s": 42.10459760000231
+  },
+  {
+    "target_node": 335,
+    "success": true,
+    "explanation_size": 2,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        132,
+        335
+      ],
+      [
+        287,
+        335
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 42.11774720001267,
+    "end_s": 42.88944699999411
+  },
+  {
+    "target_node": 356,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        356
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 42.90180330001749,
+    "end_s": 43.68411740002921
+  },
+  {
+    "target_node": 375,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        375
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 43.69674149999628,
+    "end_s": 44.48480100004235
+  },
+  {
+    "target_node": 391,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        153,
+        391
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 44.49728549999418,
+    "end_s": 45.29023420001613
+  },
+  {
+    "target_node": 399,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        399
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 45.303221500013024,
+    "end_s": 46.10439829999814
+  },
+  {
+    "target_node": 400,
+    "success": true,
+    "explanation_size": 2,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        132,
+        400
+      ],
+      [
+        287,
+        400
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 46.117123100033496,
+    "end_s": 46.92799019999802
+  },
+  {
+    "target_node": 420,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        420
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 46.94035210000584,
+    "end_s": 47.7494052000111
+  },
+  {
+    "target_node": 424,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        424
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 47.762363800022285,
+    "end_s": 48.56782510003541
+  },
+  {
+    "target_node": 433,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        433
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 48.58014900004491,
+    "end_s": 49.34606040001381
+  },
+  {
+    "target_node": 439,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        439
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 49.358730100037064,
+    "end_s": 50.166216999990866
+  },
+  {
+    "target_node": 442,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        442
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 50.178673300019,
+    "end_s": 50.9291429000441
+  },
+  {
+    "target_node": 451,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        451
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 50.94160770002054,
+    "end_s": 51.745210400025826
+  },
+  {
+    "target_node": 463,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        463
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 51.75830960000167,
+    "end_s": 52.6594502000371
+  },
+  {
+    "target_node": 476,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        476
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 52.67150190001121,
+    "end_s": 53.472777000046335
+  },
+  {
+    "target_node": 486,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        13,
+        486
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 53.48606620001374,
+    "end_s": 54.27841010002885
+  },
+  {
+    "target_node": 489,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        489
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 54.291077900037635,
+    "end_s": 55.076973400020506
+  },
+  {
+    "target_node": 504,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        504
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 55.089990700013004,
+    "end_s": 55.88759270001901
+  },
+  {
+    "target_node": 505,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 0,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        418,
+        505
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 23,
+    "worker_pid": 20640,
+    "start_s": 55.900313600024674,
+    "end_s": 56.741556900029536
+  },
+  {
+    "target_node": 515,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        515
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 56.75414199999068,
+    "end_s": 57.54855470004259
+  },
+  {
+    "target_node": 519,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        519
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 57.56132229999639,
+    "end_s": 58.36488930002088
+  },
+  {
+    "target_node": 521,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        521
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 58.377208499994595,
+    "end_s": 59.1744791000383
+  },
+  {
+    "target_node": 528,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        528
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 59.18709920003312,
+    "end_s": 59.99316529999487
+  },
+  {
+    "target_node": 534,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        534
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 60.00575790001312,
+    "end_s": 60.8064916000003
+  },
+  {
+    "target_node": 559,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        559
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 60.81872310000472,
+    "end_s": 61.60616120003397
+  },
+  {
+    "target_node": 581,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        153,
+        581
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 61.61921140004415,
+    "end_s": 62.41943430004176
+  },
+  {
+    "target_node": 584,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        584
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 62.43204770004377,
+    "end_s": 63.30052779999096
+  },
+  {
+    "target_node": 603,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        603
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 63.312838200014085,
+    "end_s": 64.11486470000818
+  },
+  {
+    "target_node": 604,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        604
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 64.12786210002378,
+    "end_s": 64.96596639999188
+  },
+  {
+    "target_node": 605,
+    "success": true,
+    "explanation_size": 2,
+    "original_pred": 1,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        605
+      ],
+      [
+        287,
+        605
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 64.97898250003345,
+    "end_s": 65.77599709999049
+  },
+  {
+    "target_node": 614,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 3,
+    "new_pred": 2,
+    "added_edges": [
+      [
+        287,
+        614
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 65.78911900002277,
+    "end_s": 66.58121329999994
+  },
+  {
+    "target_node": 618,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        618
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 66.59352200001013,
+    "end_s": 67.36601820000215
+  },
+  {
+    "target_node": 672,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        672
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 67.37865329999477,
+    "end_s": 68.16181630000938
+  },
+  {
+    "target_node": 675,
+    "success": true,
+    "explanation_size": 2,
+    "original_pred": 0,
+    "new_pred": 1,
+    "added_edges": [
+      [
+        368,
+        675
+      ],
+      [
+        418,
+        675
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 26,
+    "worker_pid": 20640,
+    "start_s": 68.1743730000453,
+    "end_s": 69.074898699997
+  },
+  {
+    "target_node": 692,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        692
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 69.08729110000422,
+    "end_s": 69.86808980000205
+  },
+  {
+    "target_node": 694,
+    "success": true,
+    "explanation_size": 1,
+    "original_pred": 2,
+    "new_pred": 0,
+    "added_edges": [
+      [
+        13,
+        694
+      ]
+    ],
+    "removed_edges": [],
+    "epochs": 22,
+    "worker_pid": 20640,
+    "start_s": 69.88072960003046,
+    "end_s": 70.67947890004143
+  }
+]
