@@ -1,0 +1,28 @@
+﻿reference: cora_50n_seed104_seq_t1_staged_r2
+
+cora_50n_seed104_seq_t1_staged_r2: 36/50 recorded successes
+  failed: [43, 501, 650, 1172, 1218, 1370, 1554, 1583, 1612, 1687, 1851, 1972, 2083, 2276]
+
+cora_50n_seed104_seq_t1_abl_attack_exact: 33/50 recorded successes
+  failed: [43, 440, 501, 650, 942, 1172, 1218, 1267, 1370, 1554, 1583, 1612, 1687, 1851, 1972, 2083, 2276]
+
+cora_50n_seed104_seq_t1_abl_local_only: 30/50 recorded successes
+  failed: [43, 455, 457, 501, 650, 769, 1172, 1218, 1370, 1524, 1554, 1583, 1612, 1631, 1687, 1708, 1851, 1972, 2083, 2276]
+
+cora_50n_seed104_seq_t1_abl_joint: 35/50 recorded successes
+  failed: [43, 440, 501, 650, 1172, 1218, 1370, 1554, 1583, 1612, 1687, 1851, 1972, 2083, 2276]
+
+cora_50n_seed104_seq_t1_staged_r2 vs cora_50n_seed104_seq_t1_abl_attack_exact:
+  same success set: False
+  explained only by cora_50n_seed104_seq_t1_staged_r2: [440, 942, 1267]
+  explained only by cora_50n_seed104_seq_t1_abl_attack_exact: []
+
+cora_50n_seed104_seq_t1_staged_r2 vs cora_50n_seed104_seq_t1_abl_local_only:
+  same success set: False
+  explained only by cora_50n_seed104_seq_t1_staged_r2: [455, 457, 769, 1524, 1631, 1708]
+  explained only by cora_50n_seed104_seq_t1_abl_local_only: []
+
+cora_50n_seed104_seq_t1_staged_r2 vs cora_50n_seed104_seq_t1_abl_joint:
+  same success set: False
+  explained only by cora_50n_seed104_seq_t1_staged_r2: [440]
+  explained only by cora_50n_seed104_seq_t1_abl_joint: []
