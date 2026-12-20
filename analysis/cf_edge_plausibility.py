@@ -92,7 +92,7 @@ def bfs_dist(nbrs, src, dst, skip_edge=None, cutoff=50):
     return float("inf")
 
 
-def analyze(A, X, y, results, n_real=300, n_rand=20, seed=0):
+def analyze(A, X, y, results, n_real=300, n_rand=20, seed=0, data=None):
     rng = np.random.default_rng(seed)
     n = A.shape[0]
     nbrs = [set(A.indices[A.indptr[i]:A.indptr[i + 1]].tolist()) for i in range(n)]
@@ -152,11 +152,26 @@ def analyze(A, X, y, results, n_real=300, n_rand=20, seed=0):
              ("Jaccard = 0", lambda g: (col(g, "jac") == 0).mean()),
              ("no common nbr", lambda g: (col(g, "cn") == 0).mean()),
              ("dist (median)", lambda g: np.median(col(g, "dist"))),
+             ("dist (min)", lambda g: np.min(col(g, "dist"))),
+             ("dist (max, finite)", lambda g: np.max(col(g, "dist")[np.isfinite(col(g, "dist"))])),
+             ("dist == 2", lambda g: (col(g, "dist") == 2).mean()),
              ("dist >= 3", lambda g: (col(g, "dist") >= 3).mean()),
              ("deg other (median)", lambda g: np.median(col(g, "deg_a")))]
     for name, f in stats:
         vals = [f(g) if len(col(g, "cn")) else float("nan") for g in groups]
         print(f"{name:20s}" + "".join(f"{x:13.3f}" for x in vals))
+
+    # ---- concentration of the added endpoints ("universal" attack nodes)
+    if add:
+        from collections import Counter
+        ends = Counter(a for _, a in add)
+        print(f"\nadded edges: {len(add)}, distinct added endpoints: {len(ends)}, "
+              f"most frequent: {ends.most_common(3)}")
+        if data == "BA-SHAPES":
+            # BA-SHAPES layout: nodes 0-299 form the BA base graph, then 80 houses of 5 consecutive ids
+            house = lambda i: None if i < 300 else (i - 300) // 5
+            same_house = sum(1 for v, a in add if house(v) is not None and house(v) == house(a))
+            print(f"added edges inside the target's own house: {same_house}/{len(add)}")
 
     # ---- tests (ATEX-CF vs each reference)
     if add:
@@ -213,7 +228,7 @@ if __name__ == "__main__":
     A, X, y = load_data(args.data, base_path)
     with open(args.results) as f:
         results = json.load(f)
-    rows = analyze(A, X, y, results, args.n_real, args.n_rand, args.seed)
+    rows = analyze(A, X, y, results, args.n_real, args.n_rand, args.seed, args.data)
 
     out_dir = os.path.join(base_path, "analysis", "out")
     os.makedirs(out_dir, exist_ok=True)
