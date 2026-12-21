@@ -1,0 +1,13 @@
+﻿
+1) HAO homophily: skipped, node features carry no information on this dataset
+
+================ 2) GAE link plausibility (higher = more plausible)
+GAE test AUC (held-out edges vs random non-edges): 0.791   [one-hot node ids as features]
+reference: held-out real edges mean p = 0.719   random non-edges mean p = 0.492
+                                             n add  p(added)  n rem  1-p(removed)
+results_BA-SHAPES_199n_seed104_seq_t1_all_r1
+  explanations                                 204     0.568     35         0.106
+  random edits (same size)                     204     0.488     35         0.113
+results_BA-SHAPES_199n_seed104_seq_t1_all_staged
+  explanations                                 186     0.770     34         0.104
+  random edits (same size)                     186     0.467     34         0.122

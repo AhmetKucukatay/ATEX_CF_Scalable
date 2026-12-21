@@ -1,0 +1,31 @@
+﻿successful explanations: 181 / 199
+added edges: 186 (absent from the graph: 186)
+removed edges: 34 (present in the graph: 34)
+edits touching their target: 220 / 220
+
+                      real edges   ATEX-CF adds   random
+n                         300.000      186.000     3720.000
+same class                  0.767        0.113        0.213
+cosine (median)             1.000        1.000        1.000
+Jaccard = 0                 0.000        0.000        0.000
+no common nbr               0.480        0.054        0.986
+dist (median)               2.000        2.000        5.000
+dist (min)                  2.000        2.000        2.000
+dist (max, finite)          4.000        8.000        9.000
+dist == 2                   0.520        0.946        0.014
+dist >= 3                   0.480        0.054        0.986
+deg other (median)          6.000        3.000        4.000
+
+added edges: 186, distinct added endpoints: 157, most frequent: [(13, 4), (64, 3), (11, 3)]
+added edges inside the target's own house: 102/186
+same class: ATEX-CF 21/186 vs real 230/300  Fisher p = 1.9e-48
+same class: ATEX-CF 21/186 vs random 791/3720  Fisher p = 0.00079
+no common neighbour: ATEX-CF 10/186 vs real 144/300  Fisher p = 5.4e-26
+cosine: features carry no information on this dataset (all identical)
+
+removed edges same class: 30/34; kept edges of the same targets: 105/129  Fisher p = 0.45
+
+successes with additions that have a 2-hop node of the new class: 133/161
+failed targets that have a 2-hop node of another class: 18/18
+
+wrote C:\Users\Hp\Projects\ATEX_CF\analysis\out\results_BA-SHAPES_199n_seed104_seq_t1_all_staged_edgeplaus.csv

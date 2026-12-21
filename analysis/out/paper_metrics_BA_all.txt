@@ -1,0 +1,15 @@
+﻿
+================ paper metrics on the FULL graph: BA-SHAPES
+                                              r1        staged
+successes (recorded)                         176           181
+Misclassification (full graph)             0.492         0.910
+  of which recorded as failed                  1             0
+Fidelity                                  0.1458        0.2074
+Explanation size E                          1.36          1.22
+  E+ (added)                                1.16          1.03
+  E- (removed)                              0.20          0.19
+Plausibility (paper code)                  0.704         0.734
+Plausibility (paper eq., corrected)         0.437         0.382
+  degree term (mean, lower=better)         0.661         0.520
+  motif term (mean, lower=better)          0.377         0.967
+Time per target (s)                         1.45          2.94
