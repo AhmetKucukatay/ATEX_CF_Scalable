@@ -16,7 +16,7 @@ from torch.nn.utils import clip_grad_norm_
 from torch_geometric.utils import dense_to_sparse
 from tqdm import tqdm
 
-from config.config import PRUNING
+from config.config import (PRUNING,W7_ENABLED,W7_PATIENCE,W7_MIN_EPOCHS)
 from utilty.utils import normalize_adj
 from explainer.ac_explanation.gcn_perturb import GNNPerturb
 
@@ -152,6 +152,10 @@ class ACExplainer:
         self.scheduler = optim.lr_scheduler.StepLR(self.cf_optimizer, step_size=100, gamma=0.5)
 
     def explain(self) -> dict:
+        epochs_run = 0
+        stop_reason = "max_epochs"
+        previous_delta_A = None
+        stagnation_count = 0
         """Train the explainer"""
         best_loss = float('inf')
         best_delta_A = None
@@ -167,7 +171,8 @@ class ACExplainer:
 
         self.cf_model.eval()  # The counterfactual model g training phase uses evaluation mode, freezing dropout and batchnorm
 
-        for epoch in tqdm(range(self.epoch)):
+        for epoch in range(self.epoch):
+            epochs_run = epoch + 1
             # print(f"\n######## epoch: {epoch + 1} #############")
             self.cf_optimizer.zero_grad()
 
@@ -188,9 +193,9 @@ class ACExplainer:
             total_loss.backward()
 
             # Check mask parameter gradient
-            print("M.grad:", self.cf_model.get_mask_parameters().grad)
-            if self.cf_model.get_mask_parameters().grad is not None:
-                print(f"Mask grad norm: {self.cf_model.get_mask_parameters().grad.norm().item()}")
+            #print("M.grad:", self.cf_model.get_mask_parameters().grad)
+            #if self.cf_model.get_mask_parameters().grad is not None:
+            #    print(f"Mask grad norm: {self.cf_model.get_mask_parameters().grad.norm().item()}")
 
             clip_grad_norm_(self.cf_model.parameters(), 2.0)  # Clipping gradient magnitude
             self.cf_optimizer.step()
@@ -225,7 +230,24 @@ class ACExplainer:
                 best_plau_loss_1 = plau_loss
 
             if no_improve > 20:  # Stop early
+                stop_reason = "success_patience"
                 break
+            # W7: Stagnation-aware early stopping (only before a successful CF)
+            if W7_ENABLED and best_delta_A is None:
+                current_delta_A = delta_A.detach()
+
+                if previous_delta_A is not None:
+                    if torch.equal(current_delta_A, previous_delta_A):
+                        stagnation_count += 1
+                    else:
+                        stagnation_count = 0
+
+                previous_delta_A = current_delta_A.clone()
+
+                if epochs_run >= W7_MIN_EPOCHS and stagnation_count >= W7_PATIENCE:
+                    stop_reason = "stagnation"
+                    break
+
             self.scheduler.step()
 
         print("Start minimality pruning")
@@ -264,7 +286,8 @@ class ACExplainer:
             }
 
         print("Finish minimality pruning")
-
+        final_result["epochs_run"] = epochs_run
+        final_result["stop_reason"] = stop_reason
         return final_result
 
     def minimality_pruning(self, delta_A: torch.Tensor, perturb_layer, full_mask) -> torch.Tensor:

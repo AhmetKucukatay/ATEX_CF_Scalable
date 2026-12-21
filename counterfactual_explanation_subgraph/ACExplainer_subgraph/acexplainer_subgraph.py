@@ -1,5 +1,11 @@
 #!/usr/bin/env python
 # coding:utf-8
+import pandas as pd
+import random
+from utilty.utils import (
+    compute_deg_diff,
+    compute_motif_viol
+)
 """
 # @Time     : 2025/8/27 20:19
 # @Author   : **
@@ -151,6 +157,7 @@ def generate_acexplainer_subgraph(df_orbit,
         node_index = mapping_array[node_index_tensor].cpu()
 
     # 2. Get the attack node and map it to the original graph index
+    attack_start = time.perf_counter()
     if attack_method == "Nettack":
         attack_model = Nettack(surrogate, nnodes=data.adj.shape[0], attack_structure=True,
                                attack_features=False)  # initialize the attack model
@@ -170,7 +177,7 @@ def generate_acexplainer_subgraph(df_orbit,
         attack_model = OrbitAttack(surrogate, df_orbit, nnodes=data.adj.shape[0],
                                    device=device, top_t=top_t, gcn_layer=gcn_layer)  # initialize the attack model
         attack_nodes = get_attack_nodes(dataset_name, attack_model, df_orbit, target_node, data, attack_method, top_t)
-
+    attack_time = time.perf_counter() - attack_start
     node_index = node_index.tolist()
 
     # 3. Build an extended node set (l-hop node + attack node)
@@ -267,7 +274,9 @@ def generate_acexplainer_subgraph(df_orbit,
 
     # 8. Training the interpreter
     print("Start cf generating!")
+    optimization_start = time.perf_counter()
     result = explainer.explain()
+    optimization_time = time.perf_counter() - optimization_start
     print("Finish cf generating!")
 
     time_cost = time.time() - start
@@ -346,7 +355,14 @@ def generate_acexplainer_subgraph(df_orbit,
         "cf_adj": result["cf_adj"],
         "extended_feat": extended_feat,
         "sub_labels": sub_labels,
-        "new_idx_map_tgt_node": new_idx_map_tgt_node
+        "new_idx_map_tgt_node": new_idx_map_tgt_node,
+        "epochs_run": result["epochs_run"],
+        "stop_reason": result["stop_reason"],
+        "attack_time": attack_time,
+        "optimization_time": optimization_time,
+        "num_attack_nodes": len(attack_nodes),
+        "num_extended_nodes": len(extended_nodes),
+        "num_mask_parameters": explainer.cf_model.get_mask_parameters().numel(),
     }, time_cost, subgraph
 
 
@@ -558,6 +574,7 @@ if __name__ == '__main__':
 
     np.random.seed(SEED_NUM)
     torch.manual_seed(SEED_NUM)
+    torch.set_num_threads(BENCHMARK_THREADS)
 
     time_name = datetime.now().strftime("%Y-%m-%d")
     # counterfactual explanation subgraph path
@@ -634,7 +651,7 @@ if __name__ == '__main__':
         idx_train, idx_val, idx_test = None, None, None
 
     ######################### Loading GCN model  #########################
-    model_save_path = f'{base_path}/model_save/{test_model}/{dataset_name}/{gcn_layer}-layer/'
+    model_save_path = f'{base_path}/model_save/{test_model}/{dataset_name}/{gcn_layer}-layer/seed_{SEED_NUM}'
 
     if test_model == 'GCN':
         file_path = os.path.join(model_save_path, 'gcn_model.pth')
@@ -705,39 +722,158 @@ if __name__ == '__main__':
     print(f"Test nodes number: {len(target_node_list)}, incorrect: {len(target_node_list1)}")
     # target_node_list = target_node_list[10:20]
 
+    # Deterministic subset of target nodes - this selects the same subset for a given seed and checkpoint.
+    rng = np.random.default_rng(SEED_NUM)
+    target_node_list = sorted(set(target_node_list))
+
+    if len(target_node_list) > BENCHMARK_NODES:
+        target_node_list = sorted(rng.choice(target_node_list, size=BENCHMARK_NODES, replace=False).tolist())
+    print("Benchmark targets:", target_node_list)
     ######################### GNN explainer generate  #########################
     df_orbit = OrbitTableGenerator(dataset_name).generate_orbit_table()
     # Get CF examples in test set
-    start_0 = time.time()
-    test_cf_examples = []
-    cfexp_subgraph = {}
-    time_list = []
-    mis_cases = 0
+    # ------------------------------------------------------------------
+    # 1. Generate explanations (timed)
+    # ------------------------------------------------------------------
+    benchmark_results = []
+    start_0 = time.perf_counter()
+
     for target_node in tqdm(target_node_list):
-        # target_node = 1978
-        cf_example, time_cost, subgraph = generate_acexplainer_subgraph(df_orbit, target_node, data, pyg_data,
-                                                                        gnn_model,
-                                                                        surrogate, pre_output, gcn_layer, attack_method,
-                                                                        top_t,
-                                                                        device, nhid, dropout, with_bias, test_model,
-                                                                        heads_num, dataset_name,
-                                                                        output_idx=idx_test)
-        # print(cf_example)
-        print("Time for {} epochs of one example: {:.4f}s".format(NUM_EPOCHS_AC, time_cost))
-        time_list.append(time_cost)
-        cfexp_subgraph[target_node] = subgraph if cf_example['success'] else None
-        test_cf_examples.append({"data": cf_example, "time_cost": time_cost})
-        if cf_example['success']:
-            mis_cases += 1
-        # break
-    print("Total time elapsed: {:.4f}min".format((time.time() - start_0) / 60))
-    print("Number of CF examples found: {}/{}".format(mis_cases, len(target_node_list)))
+        # Reproducible initialization per target
+        node_seed = SEED_NUM + int(target_node)
+        random.seed(node_seed)
+        np.random.seed(node_seed)
+        torch.manual_seed(node_seed)
 
-    with open(counterfactual_explanation_subgraph_path + "/cfexp_subgraph.pickle", "wb") as fw:
-        pickle.dump(cfexp_subgraph, fw)
+        node_start = time.perf_counter()
+        cf_example, time_cost, subgraph = generate_acexplainer_subgraph(
+            df_orbit,
+            target_node,
+            data,
+            pyg_data,
+            gnn_model,
+            surrogate,
+            pre_output,
+            gcn_layer,
+            attack_method,
+            top_t,
+            device,
+            nhid,
+            dropout,
+            with_bias,
+            test_model,
+            heads_num,
+            dataset_name,
+            output_idx=idx_test,
+        )
+        node_time = time.perf_counter() - node_start
 
-    # Save CF examples in test set
-    with open(
-            counterfactual_explanation_subgraph_path + f"/{DATA_NAME}_cf_examples_gcnlayer{GCN_LAYER}_lr{LEARNING_RATE}_epochs{NUM_EPOCHS_AC}_seed{SEED_NUM}",
-            "wb") as f:
-        pickle.dump(test_cf_examples, f)
+        benchmark_results.append((cf_example, node_time))
+
+    wall_time = time.perf_counter() - start_0
+
+    # ------------------------------------------------------------------
+    # 2. Evaluate quality (outside the timed region)
+    # ------------------------------------------------------------------
+    rows = []
+
+    with torch.no_grad():
+        for result, node_time in benchmark_results:
+            target = int(result["target_node"])
+            orig_adj = result["extended_adj"].detach()
+            cf_adj = result["cf_adj"].detach()
+            features_sub = result["extended_feat"]
+
+            # Predictions before and after the edits
+            orig_output = pre_output[target]
+            orig_class = orig_output.argmax().item()
+
+            new_output = gnn_model(
+                features_sub,
+                normalize_adj(cf_adj),
+            )[result["new_idx"]]
+            new_class = new_output.argmax().item()
+
+            # Flip and fidelity
+            flip = new_class != orig_class
+            fidelity = (
+                orig_output.exp()[orig_class]
+                - new_output.exp()[orig_class]
+            ).item()
+
+            # Number of edges changed
+            actual_edits = int(
+                torch.triu(orig_adj != cf_adj, diagonal=1).sum().item()
+            )
+            valid_flip = flip and 0 < actual_edits <= MAX_EDITS
+
+            # Plausibility
+            plau_loss = (
+                α2 * compute_deg_diff(orig_adj, cf_adj)
+                + α3 * compute_motif_viol(orig_adj, cf_adj, TAU_C)
+            )
+            plausibility = (
+                2 * (1 - 1 / (1 + torch.exp(-k * plau_loss)))
+            ).item()
+
+            rows.append({
+                "target": target,
+                "success": bool(result["success"]),
+                "flip": flip,
+                "valid_flip": valid_flip,
+                "time": node_time,
+                "attack_time": result["attack_time"],
+                "optimization_time": result["optimization_time"],
+                "epochs": result["epochs_run"],
+                "stop_reason": result["stop_reason"],
+                "attack_nodes": result["num_attack_nodes"],
+                "extended_nodes": result["num_extended_nodes"],
+                "mask_parameters": result["num_mask_parameters"],
+                "explanation_size": result["explanation_size"],
+                "actual_edits": actual_edits,
+                "fidelity": fidelity,
+                "plausibility": plausibility,
+            })
+
+    # ------------------------------------------------------------------
+    # 3. Save per-node results
+    # ------------------------------------------------------------------
+    df = pd.DataFrame(rows)
+    successful = df[df["flip"]]
+
+    output_dir = (
+        f"results/benchmark/{dataset_name}/"
+        f"seed_{SEED_NUM}/{BENCHMARK_NAME}"
+    )
+    os.makedirs(output_dir, exist_ok=True)
+    df.to_csv(f"{output_dir}/per_node.csv", index=False)
+
+    # ------------------------------------------------------------------
+    # 4. Save and print the summary
+    # ------------------------------------------------------------------
+    summary = {
+        "dataset": dataset_name,
+        "seed": SEED_NUM,
+        "version": BENCHMARK_NAME,
+        "targets": len(df),
+        "wall_time": wall_time,
+        "mean_node_time": df["time"].mean(),
+        "median_node_time": df["time"].median(),
+        "nodes_per_second": len(df) / wall_time,
+        "total_attack_time": df["attack_time"].sum(),
+        "total_optimization_time": df["optimization_time"].sum(),
+        "mean_epochs": df["epochs"].mean(),
+        "mean_candidates": df["attack_nodes"].mean(),
+        "mean_mask_parameters": df["mask_parameters"].mean(),
+        "misclassification": df["flip"].mean(),
+        "valid_flip_rate": df["valid_flip"].mean(),
+        "fidelity": df["fidelity"].mean(),
+        "mean_edits": successful["actual_edits"].mean(),
+        "plausibility": successful["plausibility"].mean(),
+    }
+
+    pd.DataFrame([summary]).to_csv(f"{output_dir}/summary.csv", index=False)
+
+    print("\nBENCHMARK RESULTS")
+    for key, value in summary.items():
+        print(f"{key}: {value}")

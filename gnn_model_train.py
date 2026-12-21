@@ -119,7 +119,7 @@ if __name__ == "__main__":
     gnn_model = None
     pre_output = None
     # model save path
-    model_save_path = f'{base_path}/model_save/{test_model}/{dataset_name}/{gcn_layer}-layer/'
+    model_save_path = f'{base_path}/model_save/{test_model}/{dataset_name}/{gcn_layer}-layer/seed_{SEED_NUM}/'
     if not os.path.exists(model_save_path):
         os.makedirs(model_save_path)
 
