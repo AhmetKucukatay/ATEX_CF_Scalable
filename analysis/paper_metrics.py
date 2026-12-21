@@ -110,6 +110,7 @@ def evaluate(path):
     with open(path) as f:
         results = json.load(f)
     flips, flips_from_failed, fid = 0, 0, 0.0
+    invalid, invalid_add = 0, 0
     sizes, adds, dels, plaus, times = [], [], [], [], []
     plaus_fix, deg_terms, motif_terms = [], [], []
     for r in results:
@@ -129,6 +130,9 @@ def evaluate(path):
         flipped = int(o.argmax()) != c
         flips += int(flipped)
         flips_from_failed += int(flipped and not r["success"])
+        if r["success"] and not flipped:  # recorded as a counterfactual, but no flip on the full graph
+            invalid += 1
+            invalid_add += int(len(r["added_edges"]) > 0)
         fid += float(torch.exp(out0[v])[c] - torch.exp(o)[c])
         times.append(r["end_s"] - r["start_s"])
         if r["success"]:
@@ -146,6 +150,7 @@ def evaluate(path):
     return dict(name=os.path.splitext(os.path.basename(path))[0], n=n,
                 successes=sum(r["success"] for r in results),
                 misclassification=flips / n, flips_from_failed=flips_from_failed,
+                invalid=invalid, invalid_add=invalid_add,
                 fidelity=fid / n, size=np.mean(sizes), e_plus=np.mean(adds), e_minus=np.mean(dels),
                 plausibility=np.mean(plaus), plaus_fix=np.mean(plaus_fix),
                 deg_term=np.mean(deg_terms), motif_term=np.mean(motif_terms), time=np.mean(times))
@@ -159,6 +164,8 @@ print(fmt.format("", *[(r["name"][len(prefix):] or r["name"])[-13:] for r in row
 for key, label, f in [("successes", "successes (recorded)", "{:d}"),
                       ("misclassification", "Misclassification (full graph)", "{:.3f}"),
                       ("flips_from_failed", "  of which recorded as failed", "{:d}"),
+                      ("invalid", "recorded successes, no flip (full)", "{:d}"),
+                      ("invalid_add", "  of which contain additions", "{:d}"),
                       ("fidelity", "Fidelity", "{:.4f}"),
                       ("size", "Explanation size E", "{:.2f}"),
                       ("e_plus", "  E+ (added)", "{:.2f}"),
