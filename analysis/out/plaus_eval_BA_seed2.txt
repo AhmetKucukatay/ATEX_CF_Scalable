@@ -5,15 +5,15 @@ real edge (removed, added back)        300       0.833       0.665
 random 2-hop edge                      300       0.941       0.746
 random far edge (no common nbr)        300       0.835       0.667
 
-restricting part 2 to the 43 targets explained by every run
+restricting part 2 to the 41 targets explained by every run
 
 ================ part 2: in-distribution MMD vs clean ego graphs of the same targets (D4Explainer / ICExplainer protocol) (lower = better)
                                                 n    degree  clustering  spectrum      sum
 results_BA-SHAPES_50n_seed104_seq_t1_r1
-  explanations                                 43    0.2712      0.2831    0.5183   1.0727
-  random edits (same size)                     43    0.0593      0.1321    0.4942   0.6856
-  real edges re-added (same size)              43    0.2640      0.9942    0.5920   1.8502   (4 targets had fewer real edges than edits)
+  explanations                                 41    0.0190      0.1725    0.6350   0.8265
+  random edits (same size)                     41    0.0639      0.1410    0.5497   0.7546
+  real edges re-added (same size)              41    0.2900      1.0427    0.6384   1.9711
 results_BA-SHAPES_50n_seed104_seq_t1_staged_r2
-  explanations                                 43    0.1035      0.5134    0.5884   1.2053
-  random edits (same size)                     43    0.0405      0.2070    0.5086   0.7561
-  real edges re-added (same size)              43    0.2152      1.0321    0.5710   1.8182   (1 targets had fewer real edges than edits)
+  explanations                                 41    0.1065      0.5364    0.6446   1.2875
+  random edits (same size)                     41    0.0513      0.1789    0.5424   0.7726
+  real edges re-added (same size)              41    0.2721      1.0862    0.6374   1.9957   (1 targets had fewer real edges than edits)

@@ -1,28 +1,28 @@
 ﻿reference: BA-SHAPES_50n_seed104_seq_t1_staged_r2
 
-BA-SHAPES_50n_seed104_seq_t1_staged_r2: 45/50 recorded successes
-  failed: [6, 11, 42, 71, 84]
+BA-SHAPES_50n_seed104_seq_t1_staged_r2: 44/50 recorded successes
+  failed: [6, 11, 42, 71, 84, 200]
 
-BA-SHAPES_50n_seed104_seq_t1_abl_attack_exact: 45/50 recorded successes
-  failed: [6, 11, 42, 71, 84]
+BA-SHAPES_50n_seed104_seq_t1_abl_attack_exact: 35/50 recorded successes
+  failed: [6, 11, 42, 71, 84, 200, 284, 356, 375, 420, 451, 476, 515, 521, 605]
 
 BA-SHAPES_50n_seed104_seq_t1_abl_local_only: 40/50 recorded successes
   failed: [6, 11, 42, 71, 84, 147, 200, 210, 505, 672]
 
-BA-SHAPES_50n_seed104_seq_t1_abl_joint: 42/50 recorded successes
-  failed: [6, 11, 42, 71, 84, 147, 200, 210]
+BA-SHAPES_50n_seed104_seq_t1_abl_joint: 38/50 recorded successes
+  failed: [6, 11, 42, 71, 84, 147, 200, 210, 356, 451, 476, 521]
 
 BA-SHAPES_50n_seed104_seq_t1_staged_r2 vs BA-SHAPES_50n_seed104_seq_t1_abl_attack_exact:
-  same success set: True
-  explained only by BA-SHAPES_50n_seed104_seq_t1_staged_r2: []
+  same success set: False
+  explained only by BA-SHAPES_50n_seed104_seq_t1_staged_r2: [284, 356, 375, 420, 451, 476, 515, 521, 605]
   explained only by BA-SHAPES_50n_seed104_seq_t1_abl_attack_exact: []
 
 BA-SHAPES_50n_seed104_seq_t1_staged_r2 vs BA-SHAPES_50n_seed104_seq_t1_abl_local_only:
   same success set: False
-  explained only by BA-SHAPES_50n_seed104_seq_t1_staged_r2: [147, 200, 210, 505, 672]
+  explained only by BA-SHAPES_50n_seed104_seq_t1_staged_r2: [147, 210, 505, 672]
   explained only by BA-SHAPES_50n_seed104_seq_t1_abl_local_only: []
 
 BA-SHAPES_50n_seed104_seq_t1_staged_r2 vs BA-SHAPES_50n_seed104_seq_t1_abl_joint:
   same success set: False
-  explained only by BA-SHAPES_50n_seed104_seq_t1_staged_r2: [147, 200, 210]
+  explained only by BA-SHAPES_50n_seed104_seq_t1_staged_r2: [147, 210, 356, 451, 476, 521]
   explained only by BA-SHAPES_50n_seed104_seq_t1_abl_joint: []

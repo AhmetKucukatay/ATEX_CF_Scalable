@@ -1,31 +1,31 @@
-﻿successful explanations: 43 / 50
-added edges: 50 (absent from the graph: 50)
-removed edges: 9 (present in the graph: 9)
-edits touching their target: 59 / 59
+﻿successful explanations: 41 / 50
+added edges: 47 (absent from the graph: 47)
+removed edges: 4 (present in the graph: 4)
+edits touching their target: 51 / 51
 
                       real edges   ATEX-CF adds   random
-n                         300.000       50.000     1000.000
-same class                  0.767        0.020        0.206
+n                         300.000       47.000      940.000
+same class                  0.767        0.511        0.191
 cosine (median)             1.000        1.000        1.000
 Jaccard = 0                 0.000        0.000        0.000
 no common nbr               0.480        1.000        0.995
-dist (median)               2.000        4.000        6.000
-dist (min)                  2.000        3.000        2.000
-dist (max, finite)          4.000        6.000        9.000
+dist (median)               2.000        7.000        5.000
+dist (min)                  2.000        5.000        2.000
+dist (max, finite)          4.000        9.000        9.000
 dist == 2                   0.520        0.000        0.005
 dist >= 3                   0.480        1.000        0.995
-deg other (median)          6.000        9.000        4.000
+deg other (median)          6.000        3.000        4.000
 
-added edges: 50, distinct added endpoints: 6, most frequent: [(13, 20), (287, 13), (153, 7)]
-added edges inside the target's own house: 0/50
-same class: ATEX-CF 1/50 vs real 230/300  Fisher p = 1.3e-25
-same class: ATEX-CF 1/50 vs random 206/1000  Fisher p = 0.00036
-no common neighbour: ATEX-CF 50/50 vs real 144/300  Fisher p = 7.8e-15
+added edges: 47, distinct added endpoints: 20, most frequent: [(566, 6), (516, 6), (521, 5)]
+added edges inside the target's own house: 0/47
+same class: ATEX-CF 24/47 vs real 230/300  Fisher p = 0.00059
+same class: ATEX-CF 24/47 vs random 180/940  Fisher p = 2e-06
+no common neighbour: ATEX-CF 47/47 vs real 144/300  Fisher p = 3.7e-14
 cosine: features carry no information on this dataset (all identical)
 
-removed edges same class: 9/9; kept edges of the same targets: 21/22  Fisher p = 1
+removed edges same class: 4/4; kept edges of the same targets: 15/16  Fisher p = 1
 
-successes with additions that have a 2-hop node of the new class: 21/39
-failed targets that have a 2-hop node of another class: 7/7
+successes with additions that have a 2-hop node of the new class: 17/38
+failed targets that have a 2-hop node of another class: 9/9
 
 wrote C:\Users\Hp\Projects\ATEX_CF\analysis\out\results_BA-SHAPES_50n_seed104_seq_t1_r1_edgeplaus.csv

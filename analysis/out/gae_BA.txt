@@ -2,21 +2,21 @@
 1) HAO homophily: skipped, node features carry no information on this dataset
 
 ================ 2) GAE link plausibility (higher = more plausible)
-GAE test AUC (held-out edges vs random non-edges): 0.794   [one-hot node ids as features]
-reference: held-out real edges mean p = 0.722   random non-edges mean p = 0.495
+GAE test AUC (held-out edges vs random non-edges): 0.787   [one-hot node ids as features]
+reference: held-out real edges mean p = 0.722   random non-edges mean p = 0.500
                                              n add  p(added)  n rem  1-p(removed)
 results_BA-SHAPES_50n_seed104_seq_t1_r1
-  explanations                                  50     0.417      9         0.159
-  random edits (same size)                      50     0.470      9         0.186
+  explanations                                  47     0.599      4         0.145
+  random edits (same size)                      47     0.441      4         0.050
 results_BA-SHAPES_50n_seed104_seq_t1_abl_attack_exact
-  explanations                                  45     0.414      9         0.159
-  random edits (same size)                      45     0.497      9         0.138
+  explanations                                  50     0.553      4         0.145
+  random edits (same size)                      50     0.483      4         0.193
 results_BA-SHAPES_50n_seed104_seq_t1_abl_local_only
-  explanations                                  45     0.795      3         0.044
-  random edits (same size)                      45     0.457      3         0.044
+  explanations                                  45     0.796      3         0.049
+  random edits (same size)                      45     0.465      3         0.054
 results_BA-SHAPES_50n_seed104_seq_t1_abl_joint
-  explanations                                  46     0.711      0             -
-  random edits (same size)                      46     0.452      0             -
+  explanations                                  46     0.686      0             -
+  random edits (same size)                      46     0.484      0             -
 results_BA-SHAPES_50n_seed104_seq_t1_staged_r2
-  explanations                                  48     0.770      8         0.086
-  random edits (same size)                      48     0.492      8         0.134
+  explanations                                  48     0.780      6         0.113
+  random edits (same size)                      48     0.473      6         0.091

@@ -1,31 +1,31 @@
-﻿successful explanations: 45 / 50
+﻿successful explanations: 44 / 50
 added edges: 48 (absent from the graph: 48)
-removed edges: 8 (present in the graph: 8)
-edits touching their target: 56 / 56
+removed edges: 6 (present in the graph: 6)
+edits touching their target: 54 / 54
 
                       real edges   ATEX-CF adds   random
 n                         300.000       48.000      960.000
-same class                  0.767        0.062        0.216
+same class                  0.767        0.062        0.214
 cosine (median)             1.000        1.000        1.000
 Jaccard = 0                 0.000        0.000        0.000
-no common nbr               0.480        0.062        0.985
+no common nbr               0.480        0.062        0.992
 dist (median)               2.000        2.000        5.000
 dist (min)                  2.000        2.000        2.000
-dist (max, finite)          4.000        5.000        9.000
-dist == 2                   0.520        0.938        0.015
-dist >= 3                   0.480        0.062        0.985
+dist (max, finite)          4.000        7.000        9.000
+dist == 2                   0.520        0.938        0.008
+dist >= 3                   0.480        0.062        0.992
 deg other (median)          6.000        3.000        4.000
 
 added edges: 48, distinct added endpoints: 44, most frequent: [(323, 2), (2, 2), (56, 2)]
 added edges inside the target's own house: 26/48
 same class: ATEX-CF 3/48 vs real 230/300  Fisher p = 1.6e-21
-same class: ATEX-CF 3/48 vs random 207/960  Fisher p = 0.0096
+same class: ATEX-CF 3/48 vs random 205/960  Fisher p = 0.0095
 no common neighbour: ATEX-CF 3/48 vs real 144/300  Fisher p = 7.1e-09
 cosine: features carry no information on this dataset (all identical)
 
-removed edges same class: 8/8; kept edges of the same targets: 14/21  Fisher p = 0.14
+removed edges same class: 6/6; kept edges of the same targets: 10/17  Fisher p = 0.12
 
-successes with additions that have a 2-hop node of the new class: 30/43
-failed targets that have a 2-hop node of another class: 5/5
+successes with additions that have a 2-hop node of the new class: 31/42
+failed targets that have a 2-hop node of another class: 6/6
 
 wrote C:\Users\Hp\Projects\ATEX_CF\analysis\out\results_BA-SHAPES_50n_seed104_seq_t1_staged_r2_edgeplaus.csv
