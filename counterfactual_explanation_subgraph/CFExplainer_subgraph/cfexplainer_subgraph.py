@@ -167,7 +167,7 @@ if __name__ == '__main__':
     np.random.seed(SEED_NUM)
     torch.manual_seed(SEED_NUM)
 
-    time_name = datetime.now().strftime("%Y-%m-%d")
+    time_name = os.environ.get("ATEX_RESULTS_DATE", datetime.now().strftime("%Y-%m-%d"))
     # counterfactual explanation subgraph path
     counterfactual_explanation_subgraph_path = base_path + f'/results/{time_name}/counterfactual_subgraph_{test_model}/{attack_type}_{attack_method}_{explanation_type}_{explainer_method}_{dataset_name}_budget{attack_budget_list}-{SEED_NUM}'
     if not os.path.exists(counterfactual_explanation_subgraph_path):
@@ -295,6 +295,8 @@ if __name__ == '__main__':
     target_node_list.sort()
     print(f"Test nodes number: {len(target_node_list)}, incorrect: {len(target_node_list1)}")
     # target_node_list = target_node_list[101:110]
+    if os.environ.get("ATEX_BASELINE_NODES"):  # optional: first N targets only (smoke tests)
+        target_node_list = target_node_list[:int(os.environ["ATEX_BASELINE_NODES"])]
 
     ######################### GNN explainer generate  #########################
     # Get CF examples in test set

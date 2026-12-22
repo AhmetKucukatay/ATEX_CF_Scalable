@@ -173,13 +173,15 @@ target_node_list, target_node_list1 = select_test_nodes(dataset_name, attack_typ
 target_node_list += target_node_list1
 target_node_list.sort()
 print(f"Test nodes number: {len(target_node_list)}, incorrect: {len(target_node_list1)}")
+if os.environ.get("ATEX_BASELINE_NODES"):  # optional: first N targets only, as in the generating script
+    target_node_list = target_node_list[:int(os.environ["ATEX_BASELINE_NODES"])]
 
 ######################### Load CF examples  #########################
 header = ["target_node", "new_idx", "cf_adj", "sub_adj", "y_pred_orig", "y_pred_new_actual",
           "sub_labels", "loss_graph_dist", "sub_feat", "success"]
 
 # counterfactual explanation subgraph path
-time_name = '2025-11-20'
+time_name = os.environ.get("ATEX_RESULTS_DATE", '2025-11-20')
 counterfactual_explanation_subgraph_path = base_path + f'/results/{time_name}/counterfactual_subgraph_{test_model}/{attack_type}_{attack_method}_{explanation_type}_{explainer_method}_{dataset_name}_budget{attack_budget_list}-{SEED_NUM}'
 
 with open(

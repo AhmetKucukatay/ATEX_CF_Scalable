@@ -70,7 +70,7 @@ if __name__ == '__main__':
     np.random.seed(SEED_NUM)
     torch.manual_seed(SEED_NUM)
 
-    time_name = datetime.now().strftime("%Y-%m-%d")
+    time_name = os.environ.get("ATEX_RESULTS_DATE", datetime.now().strftime("%Y-%m-%d"))
     # counterfactual explanation subgraph path
     counterfactual_explanation_subgraph_path = base_path + f'/results/{time_name}/attack_subgraph_{test_model}/{attack_type}_{attack_method}_{dataset_name}_budget{attack_budget_list}-{SEED_NUM}'
     if not os.path.exists(counterfactual_explanation_subgraph_path):
@@ -214,6 +214,8 @@ if __name__ == '__main__':
     target_node_list.sort()
     print(f"Test nodes number: {len(target_node_list)}, incorrect: {len(target_node_list1)}")
     # target_node_list = target_node_list[110:130]
+    if os.environ.get("ATEX_BASELINE_NODES"):  # optional: first N targets only (smoke tests, memory measurements)
+        target_node_list = target_node_list[:int(os.environ["ATEX_BASELINE_NODES"])]
 
     ######################### attack subgraph generate  #########################
     start_0 = time.time()
@@ -316,8 +318,11 @@ if __name__ == '__main__':
         attack_model.attack_cf(data.features, data.adj, data.labels, target_node, top_t)
 
         edited_edges = attack_model.structure_perturbations
-        cf_adj = attack_model.modified_adj
-        cf_adj = torch.tensor(cf_adj.toarray())
+        # Memory fix: the released code stored the dense N x N adjacency of every target (about 25 MB per target on
+        # Cora) together with an output tensor that kept its whole autograd graph. The edited graph is stored in
+        # sparse form (the evaluators call .toarray() on it) and the forward pass runs without gradients.
+        cf_adj_sparse = attack_model.modified_adj.tocsr()
+        cf_adj = torch.tensor(cf_adj_sparse.toarray())
         extended_adj = data.adj
         extended_adj = torch.tensor(extended_adj.toarray())
         added_edges = []
@@ -330,16 +335,17 @@ if __name__ == '__main__':
                 removed_edges.append(edited_edges[index])
 
         norm_adj = normalize_adj(cf_adj)
-        if test_model == "GCN":
-            if dataset_name == "ogbn-arxiv":
-                feat_dense = data.features.toarray()
-                feat_tensor = torch.tensor(feat_dense, dtype=torch.float32, device=device)
-                y_new_output = gnn_model.forward(feat_tensor, norm_adj)
+        with torch.no_grad():
+            if test_model == "GCN":
+                if dataset_name == "ogbn-arxiv":
+                    feat_dense = data.features.toarray()
+                    feat_tensor = torch.tensor(feat_dense, dtype=torch.float32, device=device)
+                    y_new_output = gnn_model.forward(feat_tensor, norm_adj)
+                else:
+                    y_new_output = gnn_model.forward(pyg_data.x, norm_adj)
             else:
-                y_new_output = gnn_model.forward(pyg_data.x, norm_adj)
-        else:
-            edge_index, edge_weight = dense_to_sparse(norm_adj)
-            y_new_output = gnn_model.forward(pyg_data.x, edge_index, edge_weight=edge_weight)
+                edge_index, edge_weight = dense_to_sparse(norm_adj)
+                y_new_output = gnn_model.forward(pyg_data.x, edge_index, edge_weight=edge_weight)
 
         if dataset_name == "ogbn-arxiv":
             target_node_label = pre_output[idx_test.index(target_node_val)].argmax().item()
@@ -362,7 +368,7 @@ if __name__ == '__main__':
                 "original_pred": target_node_label,
                 "new_pred": new_idx_label,
                 # "extended_adj": extended_adj,
-                "cf_adj": cf_adj if dataset_name!='ogbn-arxiv' else None,
+                "cf_adj": cf_adj_sparse if dataset_name!='ogbn-arxiv' else None,
                 # "extended_feat": pyg_data.x,
                 # "sub_labels": pyg_data.y,
                 "y_new_output": y_new_output[target_node],
@@ -381,7 +387,7 @@ if __name__ == '__main__':
                 "original_pred": target_node_label,
                 "new_pred": new_idx_label,
                 # "extended_adj": extended_adj,
-                "cf_adj": cf_adj if dataset_name!='ogbn-arxiv' else None,
+                "cf_adj": cf_adj_sparse if dataset_name!='ogbn-arxiv' else None,
                 # "extended_feat": pyg_data.x,
                 # "sub_labels": pyg_data.y,
                 "y_new_output": y_new_output[target_node],

@@ -172,13 +172,15 @@ target_node_list, target_node_list1 = select_test_nodes(dataset_name, attack_typ
 target_node_list += target_node_list1
 target_node_list.sort()
 print(f"Test nodes number: {len(target_node_list)}, incorrect: {len(target_node_list1)}")
+if os.environ.get("ATEX_BASELINE_NODES"):  # optional: first N targets only, as in the generating script
+    target_node_list = target_node_list[:int(os.environ["ATEX_BASELINE_NODES"])]
 
 ######################### Load CF examples  #########################
 header = ['success', 'target_node', 'new_idx', 'added_edges', 'removed_edges', 'explanation_size', 'original_pred',
           'new_pred', 'cf_adj', 'y_new_output', 'new_idx_map_tgt_node', 'L_plau']
 
 # counterfactual explanation subgraph path
-time_name = '2025-11-20'
+time_name = os.environ.get("ATEX_RESULTS_DATE", '2025-11-20')
 counterfactual_explanation_subgraph_path = base_path + f'/results/{time_name}/attack_subgraph_{test_model}/{attack_type}_{attack_method}_{dataset_name}_budget{attack_budget_list}-{SEED_NUM}'
 
 with open(
@@ -194,6 +196,9 @@ with open(
     df = pd.DataFrame(df_prep, columns=df_prep[0].keys())
 
 ######################### Metrics Evaluation  #########################
+# Memory fix: the evaluation needs no gradients. Without this line the fidelity sum keeps the autograd graph of
+# every target's forward pass, each with a dense N x N matrix, and the memory grows with every target.
+torch.set_grad_enabled(False)
 misclas_num = 0
 fidelity = 0.0
 added_edges_num = 0.0
