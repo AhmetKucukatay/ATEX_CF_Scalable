@@ -798,7 +798,7 @@ if __name__ == '__main__':
     torch.manual_seed(SEED_NUM)
     PROFILE_MODE = True
     PROFILE_NODES = int(os.environ.get("ATEX_NODES", "12"))
-    RUN_MODE = os.environ.get("ATEX_MODE", "parallel")  # "parallel" or "sequential"
+    RUN_MODE = os.environ.get("ATEX_MODE", "parallel")  # "parallel", "sequential" or "batched"
     PARALLEL_MODE = True  # both modes run through the block below
     NUM_WORKERS = int(os.environ.get("ATEX_WORKERS", "4"))
     SCHEDULING = os.environ.get("ATEX_SCHED", "dynamic")
@@ -1047,6 +1047,12 @@ if __name__ == '__main__':
                     f"Success: {result['success']} | "
                     f"Time: {result['time_cost']:.3f}s"
                 )
+        elif RUN_MODE == "batched":
+            # Many targets per optimisation step, same explanations as the sequential mode (batched/runner.py)
+            if SEQ_THREADS > 0:
+                torch.set_num_threads(SEQ_THREADS)
+            from batched.runner import run_batched
+            results_by_node = run_batched(sys.modules[__name__], worker_state, parallel_nodes)
         else:
             context = mp.get_context("spawn")
 
@@ -1152,6 +1158,8 @@ if __name__ == '__main__':
             )
         if RUN_MODE == "sequential":
             mode_name = f"seq_t{SEQ_THREADS}"
+        elif RUN_MODE == "batched":
+            mode_name = f"batched_t{SEQ_THREADS}"
         else:
             mode_name = (f"{SCHEDULING}_{NUM_WORKERS}w_"
                          f"local{int(USE_WORKER_LOCAL_DATA)}")

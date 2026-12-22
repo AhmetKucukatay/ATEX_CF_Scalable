@@ -19,7 +19,7 @@ DATA_NAME = os.environ.get("ATEX_DATA", "cora")  # ["cora", "BA-SHAPES", "TREE-C
 DEVICE = 'cpu'  # ["cpu", "gpu"]
 
 # random seed
-SEED_NUM = 104  # first experiment is 102, 103, 104
+SEED_NUM = int(os.environ.get("ATEX_SEED", "104"))  # first experiment is 102, 103, 104
 
 ################ Explainer parameters ################
 EXPLANATION_TYPE = 'counterfactual'  # ['instance-level', 'class-level', 'counterfactual']
@@ -260,7 +260,7 @@ N_Momentum_AC = 0.9  # Nesterov momentum
 LAMBDA_PRED = 1.5  # Prediction loss weight GCN: 1.0, GT/GAT on cora:10.0
 LAMBDA_DIST = 0.5  # Sparse term penalty weight 0.5
 LAMBDA_PLAU = 0.5  # Realistic penalty weight 0.5
-MAX_EDITS = 5  # Maximum disturbance budget
+MAX_EDITS = int(os.environ.get("ATEX_KAPPA", "5"))  # Maximum disturbance budget
 TAU_PLUS = 0.5  # Edge threshold GCN 0.5
 TAU_MINUS = -0.5  # Edge reduction threshold GCN -0.5
 α1 = 0  # Feature similarity penalty item weight 0
@@ -268,7 +268,7 @@ TAU_MINUS = -0.5  # Edge reduction threshold GCN -0.5
 α3 = 1.0  # Clustering coefficient change penalty term weight 1.0
 α4 = 0  # Domain knowledge destruction penalty item weight 0
 TAU_C = 0  # Clustering coefficient change tolerance threshold 0
-PRUNING = True  # Posthoc Pruning
+PRUNING = os.environ.get("ATEX_PRUNING", "1") == "1"  # Posthoc Pruning
 C = 1.0  # asymmetric cost for edge addition
 
 
