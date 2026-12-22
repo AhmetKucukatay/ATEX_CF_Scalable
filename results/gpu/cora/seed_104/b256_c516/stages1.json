@@ -1,0 +1,68 @@
+{
+  "optimise": 14.876635242253542,
+  "finish": 3.4578144438564777,
+  "optimise_cpu": 14.823638360000004,
+  "finish_cpu": 3.460689422999991,
+  "batches": [
+    {
+      "targets": 256,
+      "rows": 29,
+      "cols": 208,
+      "mask": 43,
+      "steps": 200,
+      "target_steps": 30830,
+      "computed_steps": 51200,
+      "shrinks": 0,
+      "optimise_s": 2.9655,
+      "finish_s": 0.6702
+    },
+    {
+      "targets": 256,
+      "rows": 63,
+      "cols": 327,
+      "mask": 85,
+      "steps": 200,
+      "target_steps": 28733,
+      "computed_steps": 51200,
+      "shrinks": 0,
+      "optimise_s": 3.2118,
+      "finish_s": 1.4747
+    },
+    {
+      "targets": 4,
+      "rows": 189,
+      "cols": 543,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 800,
+      "computed_steps": 800,
+      "shrinks": 0,
+      "optimise_s": 2.8231,
+      "finish_s": 0.0552
+    },
+    {
+      "targets": 203,
+      "rows": 99,
+      "cols": 305,
+      "mask": 193,
+      "steps": 200,
+      "target_steps": 31894,
+      "computed_steps": 40600,
+      "shrinks": 0,
+      "optimise_s": 3.0968,
+      "finish_s": 1.2407
+    },
+    {
+      "targets": 1,
+      "rows": 189,
+      "cols": 499,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 200,
+      "computed_steps": 200,
+      "shrinks": 0,
+      "optimise_s": 2.7796,
+      "finish_s": 0.0175
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "optimise": 33.12873179838061,
+  "finish": 3.6508815959095955,
+  "optimise_cpu": 33.031973135,
+  "finish_cpu": 3.6535907760000157,
+  "batches": [
+    {
+      "targets": 128,
+      "rows": 27,
+      "cols": 208,
+      "mask": 29,
+      "steps": 200,
+      "target_steps": 15297,
+      "computed_steps": 25600,
+      "shrinks": 0,
+      "optimise_s": 3.475,
+      "finish_s": 0.3178
+    },
+    {
+      "targets": 128,
+      "rows": 95,
+      "cols": 433,
+      "mask": 111,
+      "steps": 200,
+      "target_steps": 13018,
+      "computed_steps": 25600,
+      "shrinks": 0,
+      "optimise_s": 3.6666,
+      "finish_s": 0.8729
+    },
+    {
+      "targets": 91,
+      "rows": 95,
+      "cols": 305,
+      "mask": 111,
+      "steps": 200,
+      "target_steps": 13177,
+      "computed_steps": 18200,
+      "shrinks": 0,
+      "optimise_s": 3.5122,
+      "finish_s": 0.4838
+    },
+    {
+      "targets": 128,
+      "rows": 29,
+      "cols": 193,
+      "mask": 43,
+      "steps": 200,
+      "target_steps": 15822,
+      "computed_steps": 25600,
+      "shrinks": 0,
+      "optimise_s": 3.4926,
+      "finish_s": 0.3259
+    },
+    {
+      "targets": 127,
+      "rows": 99,
+      "cols": 404,
+      "mask": 193,
+      "steps": 200,
+      "target_steps": 15689,
+      "computed_steps": 25400,
+      "shrinks": 0,
+      "optimise_s": 3.7741,
+      "finish_s": 0.9883
+    },
+    {
+      "targets": 1,
+      "rows": 189,
+      "cols": 543,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 200,
+      "computed_steps": 200,
+      "shrinks": 0,
+      "optimise_s": 3.5062,
+      "finish_s": 0.0221
+    },
+    {
+      "targets": 111,
+      "rows": 99,
+      "cols": 304,
+      "mask": 193,
+      "steps": 200,
+      "target_steps": 18648,
+      "computed_steps": 22200,
+      "shrinks": 0,
+      "optimise_s": 3.6654,
+      "finish_s": 0.5708
+    },
+    {
+      "targets": 1,
+      "rows": 189,
+      "cols": 499,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 200,
+      "computed_steps": 200,
+      "shrinks": 0,
+      "optimise_s": 3.5122,
+      "finish_s": 0.0209
+    },
+    {
+      "targets": 4,
+      "rows": 26,
+      "cols": 254,
+      "mask": 27,
+      "steps": 200,
+      "target_steps": 337,
+      "computed_steps": 800,
+      "shrinks": 0,
+      "optimise_s": 3.3655,
+      "finish_s": 0.0323
+    },
+    {
+      "targets": 1,
+      "rows": 25,
+      "cols": 165,
+      "mask": 27,
+      "steps": 69,
+      "target_steps": 69,
+      "computed_steps": 69,
+      "shrinks": 0,
+      "optimise_s": 1.159,
+      "finish_s": 0.0169
+    }
+  ]
+}

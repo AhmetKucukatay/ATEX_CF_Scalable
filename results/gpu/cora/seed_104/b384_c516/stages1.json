@@ -1,0 +1,56 @@
+{
+  "optimise": 16.30973867699504,
+  "finish": 4.532129514962435,
+  "optimise_cpu": 16.27000582400001,
+  "finish_cpu": 4.535921387999991,
+  "batches": [
+    {
+      "targets": 384,
+      "rows": 37,
+      "cols": 251,
+      "mask": 59,
+      "steps": 200,
+      "target_steps": 43923,
+      "computed_steps": 76800,
+      "shrinks": 0,
+      "optimise_s": 3.9166,
+      "finish_s": 1.257
+    },
+    {
+      "targets": 132,
+      "rows": 189,
+      "cols": 543,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 16440,
+      "computed_steps": 26400,
+      "shrinks": 0,
+      "optimise_s": 4.8916,
+      "finish_s": 2.0827
+    },
+    {
+      "targets": 203,
+      "rows": 99,
+      "cols": 305,
+      "mask": 193,
+      "steps": 200,
+      "target_steps": 31894,
+      "computed_steps": 40600,
+      "shrinks": 0,
+      "optimise_s": 3.8497,
+      "finish_s": 1.1714
+    },
+    {
+      "targets": 1,
+      "rows": 189,
+      "cols": 499,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 200,
+      "computed_steps": 200,
+      "shrinks": 0,
+      "optimise_s": 3.6518,
+      "finish_s": 0.0213
+    }
+  ]
+}

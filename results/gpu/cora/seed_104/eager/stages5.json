@@ -1,0 +1,64 @@
+{
+  "optimise": 15.89846509322524,
+  "finish": 3.8751750327646732,
+  "optimise_cpu": 15.85976795099998,
+  "finish_cpu": 3.8780559450000283,
+  "batches": [
+    {
+      "targets": 513,
+      "rows": 65,
+      "cols": 404,
+      "mask": 85,
+      "steps": 200,
+      "target_steps": 59763,
+      "computed_steps": 102600,
+      "shrinks": 0,
+      "optimise_s": 4.9999,
+      "finish_s": 2.5924
+    },
+    {
+      "targets": 3,
+      "rows": 189,
+      "cols": 543,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 600,
+      "computed_steps": 600,
+      "shrinks": 0,
+      "optimise_s": 3.5689,
+      "finish_s": 0.0499
+    },
+    {
+      "targets": 203,
+      "rows": 99,
+      "cols": 305,
+      "mask": 193,
+      "steps": 200,
+      "target_steps": 31894,
+      "computed_steps": 40600,
+      "shrinks": 0,
+      "optimise_s": 3.7921,
+      "finish_s": 1.2126
+    },
+    {
+      "targets": 1,
+      "rows": 189,
+      "cols": 499,
+      "mask": 348,
+      "steps": 200,
+      "target_steps": 200,
+      "computed_steps": 200,
+      "shrinks": 0,
+      "optimise_s": 3.5376,
+      "finish_s": 0.0207
+    }
+  ],
+  "candidate_calls": 516,
+  "candidate_s": 11.918940111994743,
+  "setup_s": 18.99547578021884,
+  "stage_targets": [
+    516,
+    204
+  ],
+  "lazy": false
+}
