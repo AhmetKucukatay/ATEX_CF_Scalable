@@ -1,0 +1,32 @@
+Loading cora dataset...
+Selecting 1 largest connected components
+successful explanations: 369 / 516
+added edges: 250 (absent from the graph: 250)
+removed edges: 378 (present in the graph: 378)
+edits touching their target: 627 / 628
+
+                      real edges   ATEX-CF adds   random
+n                         300.000      250.000     5000.000
+same class                  0.867        0.004        0.144
+cosine (median)             0.150        0.131        0.050
+Jaccard = 0                 0.100        0.000        0.357
+no common nbr               0.417        1.000        0.987
+dist (median)               2.000        6.500        6.000
+dist (min)                  2.000        4.000        2.000
+dist (max, finite)          8.000       12.000       15.000
+dist == 2                   0.583        0.000        0.013
+dist >= 3                   0.417        1.000        0.987
+deg other (median)          5.000        3.000        3.000
+
+added edges: 250, distinct added endpoints: 133, most frequent: [(1010, 15), (1471, 6), (601, 6)]
+same class: ATEX-CF 1/250 vs real 260/300  Fisher p = 5e-112
+same class: ATEX-CF 1/250 vs random 722/5000  Fisher p = 2e-15
+no common neighbour: ATEX-CF 250/250 vs real 125/300  Fisher p = 1.9e-61
+cosine: ATEX-CF vs real  Mann-Whitney p = 0.037
+cosine: ATEX-CF vs random  Mann-Whitney p = 1.2e-90
+
+removed edges same class: 211/378; kept edges of the same targets: 324/575  Fisher p = 0.89
+
+successes with additions that have a 2-hop node of the new class: 120/216
+failed targets that have a 2-hop node of another class: 114/147
+

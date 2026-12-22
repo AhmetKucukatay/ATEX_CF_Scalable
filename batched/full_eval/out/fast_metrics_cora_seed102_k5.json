@@ -1,0 +1,33 @@
+{
+ "seconds": 1.41,
+ "rows": [
+  {
+   "name": "cora_seed102_attack_k5",
+   "n": 533,
+   "successes": 395,
+   "misclassification": 0.5984990619136961,
+   "flips_from_failed": 0,
+   "invalid": 76,
+   "invalid_add": 76,
+   "fidelity": 0.20613884195966883,
+   "size": 1.6151898734177215,
+   "e_plus": 0.7164556962025317,
+   "e_minus": 0.8987341772151899,
+   "plausibility": 0.6166132305543081
+  },
+  {
+   "name": "cora_seed102_staged_k5",
+   "n": 533,
+   "successes": 418,
+   "misclassification": 0.7842401500938087,
+   "flips_from_failed": 0,
+   "invalid": 0,
+   "invalid_add": 0,
+   "fidelity": 0.20960770479722157,
+   "size": 1.7464114832535884,
+   "e_plus": 0.5215311004784688,
+   "e_minus": 1.2248803827751196,
+   "plausibility": 0.6329409749664984
+  }
+ ]
+}
