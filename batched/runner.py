@@ -20,6 +20,7 @@ Settings (environment variables, all optional):
     ATEX_BATCH_RATIO    largest / smallest target of a batch, in matrix entries (default 4; 0 = no limit)
     ATEX_BATCH_LOCAL    1 (default): work on the rows an edit can reach; 0: on the whole sub-graph
     ATEX_BATCH_SHRINK   1 (default): drop finished targets from a running batch; 0: keep the batch as it is
+    ATEX_LAZY          1: defer staged GOttack setup until local failure (default 0)
     ATEX_FASTCAND       1 (default): fast candidate step (batched.candidates); 0: the released routine
     ATEX_DENSE_ONCE     1 (default): convert the adjacency matrix to a dense array once, not per target
     ATEX_BATCH_CHUNK    targets set up before their batches are solved (default 256; bounds the memory)
@@ -139,6 +140,9 @@ def run_batched(main, state, nodes):
     max_ratio = _env("ATEX_BATCH_RATIO", "4", float)
     local = _env("ATEX_BATCH_LOCAL", "1") == 1
     shrink = _env("ATEX_BATCH_SHRINK", "1") == 1
+    lazy = _env("ATEX_LAZY", "0") == 1
+    if lazy and (cfg.CAND_MODE != "staged" or state["attack_method"] != "GOttack"):
+        raise ValueError("ATEX_LAZY=1 requires staged GOttack")
     fast_cand = _env("ATEX_FASTCAND", "1") == 1
     dense_once = _env("ATEX_DENSE_ONCE", "1") == 1
     chunk_targets = _env("ATEX_BATCH_CHUNK", "256")
@@ -167,8 +171,11 @@ def run_batched(main, state, nodes):
     released_candidates = main.get_attack_nodes
     fast = {}
     cand_clock = [0.0]
+    candidate_calls = 0
 
     def get_attack_nodes(dataset_name, attack_model, df_orbit, target_node, data_, method="GOttack", top_t=10):
+        nonlocal candidate_calls
+        candidate_calls += 1
         t0 = time.perf_counter()
         try:
             if not fast_cand or method != "GOttack" or dataset_name in ("chameleon", "ogbn-arxiv"):
@@ -188,17 +195,52 @@ def run_batched(main, state, nodes):
     results = {}
     pid = os.getpid()
 
+    post_local = {}
+
+    def generate(node, **kwargs):
+        with _Quiet(*quiet_modules):
+            return main.generate_acexplainer_subgraph(
+                    state["df_orbit"], node, data, state["pyg_data"], state["gnn_model"], state["surrogate"],
+                    state["pre_output"], state["gcn_layer"], state["attack_method"], state["top_t"], state["device"],
+                    state["nhid"], state["dropout"], state["with_bias"], state["test_model"], state["heads_num"],
+                    state["dataset_name"], output_idx=state["idx_test"], output_dir=state["output_dir"],
+                    **kwargs)
+
+    def build_one(node, stage):
+        rng = None
+        if stage == "fallback":
+            # Start candidate selection from the original target seed.
+            np.random.seed(state["seed"] + node)
+            torch.manual_seed(state["seed"] + node)
+            rng = post_local.pop(node)
+        setup = engine.Setup(generate(node, setup_stage=stage, setup_rng=rng))
+        setup.feat = None
+        return setup
+
     def solve(chunk, stages, setup_s, task_start):
         """Stage-wise batched optimisation of the targets in ``chunk``; fills ``results``."""
         done, opt_s = {}, {node: 0.0 for node in chunk}
-        for stage in range(max(len(stages[node]) for node in chunk)):
-            pending = [node for node in chunk if node not in done and len(stages[node]) > stage]
+        for stage in range(2 if lazy else max(len(stages[node]) for node in chunk)):
+            pending = [node for node in chunk if node not in done and (lazy or len(stages[node]) > stage)]
             if not pending:
                 break
             while len(stats["stage_targets"]) <= stage:
                 stats["stage_targets"].append(0)
             stats["stage_targets"][stage] += len(pending)
-            setups = [stages[node][stage] for node in pending]
+            if lazy and stage == 1:
+                # Release failed local setups before allocating attack subgraphs.
+                del setups
+                for node in pending:
+                    stages[node].clear()
+                setups = []
+                for node in pending:
+                    start = time.perf_counter()
+                    setups.append(build_one(node, "fallback"))
+                    elapsed = time.perf_counter() - start
+                    setup_s[node] += elapsed
+                    stats["setup_s"] += elapsed
+            else:
+                setups = [stages[node][stage] for node in pending]
             for idx in make_batches(setups, batch_size, max_elems, local, max_ratio):
                 tb = time.perf_counter()
                 out = engine.explain_batch([setups[i] for i in idx], weights, pruning=pruning, local=local,
@@ -208,8 +250,9 @@ def run_batched(main, state, nodes):
                 for i, r in zip(idx, out):
                     node = pending[i]
                     opt_s[node] += (te - tb) / len(idx)
-                    if r["success"] or stage == len(stages[node]) - 1:
+                    if r["success"] or stage == (1 if lazy else len(stages[node]) - 1):
                         done[node] = (stage, setups[i], r, te)
+        post_local.clear()
         uss_mb = psutil.Process().memory_full_info().uss / (1024 ** 2)
         for node in chunk:
             stage, s, r, task_end = done[node]
@@ -244,12 +287,11 @@ def run_batched(main, state, nodes):
             torch.manual_seed(node_seed)
             captured.clear()
             t0 = time.perf_counter()
-            with _Quiet(*quiet_modules):
-                main.generate_acexplainer_subgraph(
-                    state["df_orbit"], node, data, state["pyg_data"], state["gnn_model"], state["surrogate"],
-                    state["pre_output"], state["gcn_layer"], state["attack_method"], state["top_t"], state["device"],
-                    state["nhid"], state["dropout"], state["with_bias"], state["test_model"], state["heads_num"],
-                    state["dataset_name"], output_idx=state["idx_test"], output_dir=state["output_dir"])
+            if lazy:
+                captured.append(build_one(node, "local"))
+                post_local[node] = (torch.get_rng_state(), np.random.get_state())
+            else:
+                generate(node)
             if not captured:
                 raise RuntimeError(f"target {node}: the explainer was not reached")
             stages[node], task_start[node] = list(captured), t0
@@ -269,6 +311,12 @@ def run_batched(main, state, nodes):
         ace.ACExplainer.explain = released_explain
         main.get_attack_nodes = released_candidates
 
+    counts = stats["stage_targets"]
+    if lazy and candidate_calls != sum(counts[1:]):
+        raise RuntimeError("Unexpected number of deferred GOttack calls")
+    clock.update(candidate_calls=candidate_calls, candidate_s=cand_clock[0],
+                 setup_s=stats["setup_s"], stage_targets=counts, lazy=lazy)
+    print(f"[BATCHED] lazy={int(lazy)} | candidate calls={candidate_calls}")
     n = max(len(results), 1)
     left = fast["obj"].n_fallback if "obj" in fast else None
     print(f"[BATCHED] targets: {len(results)} | batch <= {batch_size} | local block: {int(local)} | shrink: {int(shrink)} | "

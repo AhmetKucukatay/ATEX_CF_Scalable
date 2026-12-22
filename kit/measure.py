@@ -16,6 +16,7 @@ def main():
     p.add_argument('--nodes',type=int,default=50,help='0 = all')
     p.add_argument('--batch',type=int,default=64)
     p.add_argument('--ratio',type=float,default=4.0)
+    p.add_argument('--chunk',type=int,default=256)
     p.add_argument('--max-elems',type=int,default=8000000)
     p.add_argument('--shrink',type=int,choices=[0,1],default=1)
     p.add_argument('--reps',type=int,default=5)
@@ -34,6 +35,7 @@ def main():
         OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1')
     os.environ["ATEX_BATCH_RATIO"] = str(a.ratio)
     os.environ["ATEX_BATCH_ELEMS"] = str(a.max_elems)
+    os.environ["ATEX_BATCH_CHUNK"] = str(a.chunk)
     
     import torch
     from batched import engine,harness,runner
@@ -64,6 +66,7 @@ def main():
               engine=digest(Path(engine.__file__)),reps=a.reps)
     meta["ratio"] = a.ratio
     meta["max_elems"] = a.max_elems
+    meta["chunk"] = a.chunk
     
     save(a.out/'config.json',meta)
     rows=[]

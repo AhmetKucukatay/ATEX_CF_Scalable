@@ -69,10 +69,18 @@ def generate_acexplainer_subgraph(df_orbit,
                                   heads: int = 2,
                                   dataset_name: str = "cora",
                                   output_idx=None,
-                                  output_dir=None):
+                                  output_dir=None, *, setup_stage=None, setup_rng=None):
     """
     Generate AC-Explainer explanation
     """
+    # Batched staged mode can request a single untrained explainer.
+    if setup_stage is not None:
+        if (setup_stage not in ("local", "fallback") or CAND_MODE != "staged"
+                or attack_method != "GOttack" or dataset_name not in ("cora", "BA-SHAPES")
+                or str(device) != "cpu" or test_model != "GCN"):
+            raise ValueError("Lazy setup requires staged GOttack with CPU GCN setup on Cora or BA-SHAPES")
+        if setup_stage == "fallback" and setup_rng is None:
+            raise ValueError("Missing post-local RNG state")
     start = time.time()
     profile_start = time.perf_counter()
     # 1. Extract the l-hop subgraph of the target node
@@ -158,7 +166,9 @@ def generate_acexplainer_subgraph(df_orbit,
         node_index = mapping_array[node_index_tensor].cpu()
     t_subgraph = time.perf_counter()
     # 2. Get the attack node and map it to the original graph index
-    if attack_method == "Nettack":
+    if setup_stage == "local":
+        attack_nodes = []
+    elif attack_method == "Nettack":
         attack_model = Nettack(surrogate, nnodes=data.adj.shape[0], attack_structure=True,
                                attack_features=False)  # initialize the attack model
         attack_model = attack_model.to(device)
@@ -187,16 +197,17 @@ def generate_acexplainer_subgraph(df_orbit,
     # 2-hop neighbourhoods, so that the effect of every candidate is computed exactly.
     # Ablations: "attack_exact" = stage 2 alone, "local_only" = stage 1 alone,
     # "joint" = local and attack candidates in one stage (exact, no link loss).
-    if CAND_MODE in ("staged", "local_only", "joint") and dataset_name != "ogbn-arxiv":
+    mode = {"local": "local_only", "fallback": "attack_exact"}.get(setup_stage, CAND_MODE)
+    if mode in ("staged", "local_only", "joint") and dataset_name != "ogbn-arxiv":
         local_nodes = two_hop_candidates(data.adj, target_node, N_LOCAL_CAND)
-    if CAND_MODE == "staged" and dataset_name != "ogbn-arxiv":
+    if mode == "staged" and dataset_name != "ogbn-arxiv":
         stages = [("local", local_nodes, k_hop_nodes(data.adj, local_nodes, 2)),
                   ("attack_exact", attack_nodes, k_hop_nodes(data.adj, attack_nodes, 2))]
-    elif CAND_MODE == "attack_exact" and dataset_name != "ogbn-arxiv":
+    elif mode == "attack_exact" and dataset_name != "ogbn-arxiv":
         stages = [("attack_exact", attack_nodes, k_hop_nodes(data.adj, attack_nodes, 2))]
-    elif CAND_MODE == "local_only" and dataset_name != "ogbn-arxiv":
+    elif mode == "local_only" and dataset_name != "ogbn-arxiv":
         stages = [("local", local_nodes, k_hop_nodes(data.adj, local_nodes, 2))]
-    elif CAND_MODE == "joint" and dataset_name != "ogbn-arxiv":
+    elif mode == "joint" and dataset_name != "ogbn-arxiv":
         joint_nodes = list(dict.fromkeys(local_nodes + list(attack_nodes)))
         stages = [("joint", joint_nodes, k_hop_nodes(data.adj, joint_nodes, 2))]
     else:
@@ -251,6 +262,10 @@ def generate_acexplainer_subgraph(df_orbit,
         else:
             y_pred_orig = output.argmax(dim=1)[target_node]
 
+        if setup_stage == "fallback":
+            # Eager construction draws the local mask before the attack mask.
+            torch.set_rng_state(setup_rng[0])
+            np.random.set_state(setup_rng[1])
         explainer = ACExplainer(
             model=gnn_model,
             target_node=target_node,
@@ -286,6 +301,8 @@ def generate_acexplainer_subgraph(df_orbit,
             heads=heads,
             dataset_name=dataset_name
         )
+        if setup_stage is not None:
+            return explainer
         t_setup = time.perf_counter()
         # 8. Training the interpreter
         print(f"Start cf generating! (stage: {stage_name}, candidates: {len(add_candidates)}, "
