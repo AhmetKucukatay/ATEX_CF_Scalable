@@ -69,7 +69,7 @@ plt.close(fig)
 summary = f"""# ATEX-CF Sequential Profiling Baseline
 
 Dataset: BA-SHAPES | Model: GCN | Device: CPU
-Seed: 104 | Target sampling seed: 2026
+Seed: 104 | Target sampling seed: 2026 | Orbit table: corrected (rerun 22 Dec 2026)
 Targets: {len(df)} | Max edits: 5 | Max epochs: 200
 
 ## Results
@@ -99,9 +99,10 @@ overhead. No parallel speedup is claimed.
 
 ## Additional finding: Mask stagnation
 
-In a separate diagnostic run on the seven unsuccessful nodes
-from this sample, five showed zero discrete graph changes
-throughout 200 epochs. The other two showed one change each.
+In an earlier diagnostic run (13 Dec 2026, made with a miscomputed
+BA-SHAPES orbit table and not repeated), five of the seven unsuccessful
+nodes showed zero discrete graph changes throughout 200 epochs and the
+other two one change each.
 
 This finding must be investigated across all unsuccessful nodes
 in a full evaluation before generalizing.
