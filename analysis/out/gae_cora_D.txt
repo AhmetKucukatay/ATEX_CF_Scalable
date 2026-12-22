@@ -1,0 +1,18 @@
+﻿Loading cora dataset...
+Selecting 1 largest connected components
+Loading cora dataset...
+Selecting 1 largest connected components
+
+================ 1) HAO node-centric homophily (clean: mean 0.264, 5th pct 0.056)
+                                                n  target dh  sum |dh|  below p5
+results_cora_50n_seed104_seq_t1_local_r1
+  explanations                                 31     -0.011     0.096      0.10
+  random edits (same size)                     31     -0.025     0.090      0.16
+
+================ 2) GAE link plausibility (higher = more plausible)
+GAE test AUC (held-out edges vs random non-edges): 0.896
+reference: held-out real edges mean p = 0.824   random non-edges mean p = 0.494
+                                             n add  p(added)  n rem  1-p(removed)
+results_cora_50n_seed104_seq_t1_local_r1
+  explanations                                  15     0.501     26         0.109
+  random edits (same size)                      15     0.539     26         0.131

@@ -1,0 +1,17 @@
+﻿
+================ paper metrics on the FULL graph: BA-SHAPES
+                                   q_t1_local_r1
+successes (recorded)                          40
+Misclassification (full graph)             0.440
+  of which recorded as failed                  0
+recorded successes, no flip (full)            18
+  of which contain additions                  18
+Fidelity                                  0.0771
+Explanation size E                          1.23
+  E+ (added)                                1.23
+  E- (removed)                              0.00
+Plausibility (paper code)                  0.683
+Plausibility (paper eq., corrected)         0.413
+  degree term (mean, lower=better)         0.659
+  motif term (mean, lower=better)          0.420
+Time per target (s)                         1.59

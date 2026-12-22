@@ -1,0 +1,19 @@
+﻿Loading cora dataset...
+Selecting 1 largest connected components
+
+================ paper metrics on the FULL graph: cora
+                                   q_t1_local_r1
+successes (recorded)                          31
+Misclassification (full graph)             0.560
+  of which recorded as failed                  0
+recorded successes, no flip (full)             3
+  of which contain additions                   3
+Fidelity                                  0.1449
+Explanation size E                          1.32
+  E+ (added)                                0.48
+  E- (removed)                              0.84
+Plausibility (paper code)                  0.695
+Plausibility (paper eq., corrected)         0.530
+  degree term (mean, lower=better)         0.576
+  motif term (mean, lower=better)          0.207
+Time per target (s)                         2.92
