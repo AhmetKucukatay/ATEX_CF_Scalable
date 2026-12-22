@@ -18,7 +18,8 @@ on the branches below. The authors' original README follows after our section.
 | `feature/profiling` | Per-stage and per-target profiling | Ahmet Emre Küçükatay |
 | `feature/parallel-execution` | Process-parallel explainer, worker start-up fix, benchmark | Ahmet Emre Küçükatay |
 | `staged-local-cf` (default) | Validity analysis, LF-ATEX, ablations, plausibility evaluation | Ahmet Emre Küçükatay |
-| TODO | TODO: Table 8 / BA-SHAPES reproduction, speed work | Mehmet Berkay Çatak |
+| `feature/stagnation-aware-early-stopping` | Stagnation-aware early stopping, patience experiments and reproducible per-target benchmarking | Mehmet Berkay Çatak |
+| `feature/gpu-batched-explainer` | CUDA acceleration of the batched explainer, GPU-aware batch and chunk sizing, lazy GOttack candidate generation, performance benchmarks and explanation equivalence checks | Mehmet Berkay Çatak |
 | `feature/batched-explainer` | Batched explainer (`ATEX_MODE=batched`) for ATEX-CF and LF-ATEX with a fast candidate step, benchmark and equivalence check; ATEX-CF and LF-ATEX on all targets of three seeds, budgets and pruning; the paper's metrics in closed form; the attack baselines of Table 7 (Nettack, GOttack) on Cora and their memory fix (`baselines/`) | Kadir Burak Tandoğan |
 | `lite-package`, `master`, `main` | The authors' original code, unchanged | Yu Zhang (authors) |
 
@@ -301,8 +302,10 @@ On all 516 Cora targets of seed 104 with the original candidates the sequential 
 
 ### Limits
 
-- **CPU only.** No GPU was available, so the batched GPU explainer planned in our draft report is not measured. The engine
-  uses plain PyTorch tensor operations but has not been run on a GPU.
+- **Hardware.** The benchmarks in this section were conducted on a CPU-only
+  machine. A separate CUDA implementation was subsequently evaluated on
+  an NVIDIA TITAN X (Pascal) on Nebula. See
+  [GPU acceleration and lazy candidate generation](#gpu-acceleration-and-lazy-candidate-generation).
 - **Scope of the equivalence check.** GCN only. The batched mode is compared with the sequential mode on seed 104 with budget 5 and pruning (50 to 196 sampled targets, and all 516 Cora targets with the original candidates) and, on 30 targets each, in 4 further settings (seed 102; budget 1; no pruning; budget 15). The evaluation of all targets on three seeds has no sequential counterpart, which would take hours; it rests on these checks.
 - **Timings.** The machine is shared: single timings vary by about 15%. The benchmark reports three repetitions, with single runs where it says so; the runs of the full evaluation are single runs. The two Cora runs of seed 103 were repeated and gave the same records.
 - **Same machine, same model.** The explanations are compared with the sequential mode of the machine and model of
@@ -335,6 +338,349 @@ On all 516 Cora targets of seed 104 with the original candidates the sequential 
 | `batched/full_eval/` | `metrics.json` (one row per run), `SUMMARY.md`, `fast_metrics_check.json`, `records/` (result files), `out/` (outputs of the metric scripts), `models/` (the six trained GCNs and their test accuracies) |
 | `baselines/run_table7.py`, `baselines/table7/` | Table 7 baselines on Cora: driver, evaluator outputs, `metrics.json`, `SUMMARY.md` |
 | `baselines/check_memory_fix.py`, `baselines/memory_fix/` | released against fixed attack baselines: memory per target and equality of the results |
+## Stagnation-aware early stopping
+
+Branch: `feature/stagnation-aware-early-stopping`  
+Author: Mehmet Berkay Çatak
+
+Some targets exhaust the optimisation budget without finding a
+counterfactual explanation. We introduced an optional stopping criterion
+that terminates unsuccessful optimisation runs when the discrete
+edge-edit matrix remains unchanged for a predefined number of
+consecutive iterations.
+
+The criterion is applied only when no successful counterfactual has
+been found and the minimum number of epochs has been reached.
+The original stopping behaviour remains the default.
+
+### Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `W7_ENABLED` | 0 | Enable stagnation-aware early stopping |
+| `W7_PATIENCE` | 20 | Number of consecutive unchanged iterations |
+| `W7_MIN_EPOCHS` | 40 | Minimum number of epochs before termination |
+| `ATEX_NODES` | 50 | Number of target nodes |
+| `ATEX_SEED` | 104 | Random seed |
+| `ATEX_THREADS` | 1 | Number of CPU threads |
+
+### Running it
+
+Run from the repository root using the early-stopping branch.
+
+```bash
+export ATEX_DATASET=cora
+export ATEX_SEED=104
+export ATEX_NODES=50
+export ATEX_THREADS=1
+
+SCRIPT=counterfactual_explanation_subgraph/ACExplainer_subgraph/acexplainer_subgraph.py
+```
+
+Train the model if the seed-104 checkpoint is missing.
+
+```bash
+python gnn_model_train.py
+```
+
+Run the original sequential baseline.
+
+```bash
+W7_ENABLED=0 ATEX_RUN=baseline python "$SCRIPT"
+```
+
+Run the patience experiments.
+
+```bash
+for patience in 20 80 120
+do
+    W7_ENABLED=1 \
+    W7_MIN_EPOCHS=40 \
+    W7_PATIENCE="$patience" \
+    ATEX_RUN="w7_p${patience}" \
+    python "$SCRIPT"
+done
+```
+
+### Results
+
+Cora, 50 targets, seed 104, edit budget 5, sequential CPU execution,
+one run per configuration. Speed-ups are relative to the original
+sequential baseline (Report, Appendix I, Table XIV).
+
+| Configuration | Wall time (s) | Speed-up | Successful explanations | Success rate |
+|---|---:|---:|---:|---:|
+| Baseline | 49.46 | 1.00× | 39/50 | 78% |
+| Patience 20 | 34.34 | 1.44× | 26/50 | 52% |
+| Patience 80 | 42.28 | 1.17× | 36/50 | 72% |
+| Patience 120 | 45.95 | 1.08× | 38/50 | 76% |
+
+A patience interval of 20 reduced execution time by 30.6% but lost
+13 of the 39 successful explanations. Increasing patience to 120
+retained 38 of the 39 successful explanations while achieving a
+1.08× speed-up.
+
+Given this trade-off between execution time and explanation quality,
+stagnation-aware early stopping was disabled in the subsequent GPU
+experiments.
+
+### Output files
+
+Each execution writes its results under
+`results/benchmark/cora/seed_104/<run_name>/`.
+
+| File | Content |
+|---|---|
+| `summary.csv` | Aggregate runtime, success rate and explanation metrics |
+| `per_node.csv` | Per-target runtime, optimisation steps, stopping reason and explanation metrics |
+
+## GPU acceleration and lazy candidate generation
+
+Branch: `feature/gpu-batched-explainer`  
+Author: Mehmet Berkay Çatak
+
+We extended the CPU batched explainer with CUDA execution and
+investigated how batch formation and candidate generation affect
+end-to-end performance.
+
+The implementation introduces three optimisations:
+
+1. **CUDA acceleration.** Batched mask optimisation runs on the GPU,
+   while subgraph construction, candidate generation and final pruning
+   remain on the CPU.
+2. **GPU-aware batching.** Larger batches and chunks reduce workload
+   fragmentation. Dynamic shrinking and the batch size-ratio restriction
+   are disabled in the optimised configuration.
+3. **Lazy candidate generation.** LF-ATEX initially constructs only
+   the local stage. GOttack candidates and second-stage subgraphs are
+   generated exclusively for targets that fail the local stage.
+   Per-target PyTorch and NumPy random states are preserved to maintain
+   the original mask initialisation.
+
+### Experimental setup
+
+| Parameter | Value |
+|---|---|
+| Machine | Nebula |
+| GPU | NVIDIA TITAN X (Pascal), 12 GB |
+| Dataset | Cora |
+| Model | 2-layer GCN |
+| Candidate strategy | LF-ATEX (`staged`) |
+| Targets | 516 |
+| Seed | 104 |
+| Edit budget | 5 |
+| Pruning | Enabled |
+| CPU threads | 1 |
+| Stagnation-aware early stopping | Disabled |
+| Warm-up runs | 1 per configuration |
+| Timing statistic | Median |
+
+Wall-clock time includes candidate generation, setup, optimisation,
+discretisation and pruning. Data and model loading are excluded.
+CUDA is synchronised before and after each timed execution.
+
+### Running it
+
+Run from the repository root using the GPU branch and a CUDA-enabled
+PyTorch environment.
+
+Check CUDA availability.
+
+```bash
+python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0))"
+```
+
+Run the CPU batched baseline.
+
+```bash
+python lazy/bench.py \
+    --device cpu \
+    --data cora \
+    --cand staged \
+    --nodes 0 \
+    --batch 64 \
+    --chunk 256 \
+    --ratio 4 \
+    --max-elems 8000000 \
+    --shrink 1 \
+    --lazy 0 \
+    --reps 3 \
+    --out runs/full_cpu
+```
+
+Run the GPU batch-size sweep.
+
+```bash
+for batch in 32 64 128 256
+do
+    python lazy/bench.py \
+        --device cuda \
+        --data cora \
+        --cand staged \
+        --nodes 0 \
+        --batch "$batch" \
+        --chunk 256 \
+        --ratio 0 \
+        --max-elems 8000000 \
+        --shrink 0 \
+        --lazy 0 \
+        --reps 3 \
+        --out "runs/full_gpu_b${batch}"
+done
+```
+
+Run the larger chunk experiments.
+
+```bash
+for batch in 256 384 516
+do
+    python lazy/bench.py \
+        --device cuda \
+        --data cora \
+        --cand staged \
+        --nodes 0 \
+        --batch "$batch" \
+        --chunk 516 \
+        --ratio 0 \
+        --max-elems 16000000 \
+        --shrink 0 \
+        --lazy 0 \
+        --reps 3 \
+        --out "runs/full_gpu_b${batch}_c516"
+done
+```
+
+These commands reproduce the sweep using the updated benchmark
+driver. Use fresh output directories for repeated experiments.
+
+### Batch and chunk sizing results
+
+All configurations use eager candidate generation. Median of three
+runs after one warm-up. Speed-ups are relative to the CPU batched
+LF-ATEX baseline on Nebula (Report, Appendix I, Table XV).
+
+| Device | Batch | Chunk | Wall (s) | Optimise (s) | Speed-up |
+|---|---:|---:|---:|---:|---:|
+| CPU | 64 | 256 | 69.80 | 48.14 | 1.00× |
+| GPU | 32 | 256 | 97.68 | 72.43 | 0.71× |
+| GPU | 64 | 256 | 61.30 | 37.26 | 1.14× |
+| GPU | 128 | 256 | 57.69 | 33.13 | 1.21× |
+| GPU | 256 | 256 | 54.30 | 29.77 | 1.29× |
+| GPU | 256 | 516 | 38.74 | 14.88 | 1.80× |
+| GPU | 384 | 516 | 41.13 | 16.26 | 1.70× |
+| GPU | 516 | 516 | **37.61** | **13.39** | **1.86×** |
+
+Small GPU batches initially increased execution time. Increasing the
+batch limit from 32 to 256 reduced wall time from 97.68 to 54.30 s.
+At a batch limit of 256, processing all targets in a single chunk
+reduced the number of batches from nine to five.
+
+The fastest configuration used a batch and chunk limit of 516.
+A cap of 16 million padded matrix entries resulted in four batches
+across the two stages.
+
+### Lazy candidate generation
+
+Run the eager and lazy GPU implementations under identical
+configurations.
+
+```bash
+bash lazy/run.sh 0 5
+```
+
+The first argument selects all targets and the second specifies
+five measured repetitions per configuration.
+
+Median of five runs after one warm-up (Report, Appendix I, Table XVI).
+
+| Metric | GPU Eager | GPU Lazy |
+|---|---:|---:|
+| Total targets | 516 | 516 |
+| GOttack candidate calls | 516 | 204 |
+| Second-stage targets | 204 | 204 |
+| Successful explanations | 392 | 392 |
+| Candidate generation (s) | 11.569 | 4.067 |
+| Total setup (s) | 18.985 | 9.210 |
+| Optimisation (s) | 15.950 | 15.897 |
+| Discretisation and pruning (s) | 3.875 | 4.554 |
+| Wall time (s) | 40.270 | **31.103** |
+| Throughput (targets/s) | 12.81 | **16.59** |
+| Peak GPU memory (MiB) | 863.96 | 863.96 |
+| Speed-up over eager | 1.00× | **1.295×** |
+
+Candidate generation is included in setup time. The batch-size
+sweep and lazy-generation comparison use separate benchmark runs.
+
+The local stage successfully explained 312 of 516 targets.
+Deferring GOttack candidate generation eliminated 60.5% of
+candidate calls and reduced candidate generation time by 64.8%.
+The fallback stage produced another 80 successful explanations.
+
+### Overall performance
+
+| Comparison | Baseline (s) | Optimised (s) | Speed-up |
+|---|---:|---:|---:|
+| CPU batched vs GPU lazy, wall time | 69.8026 | 31.1032 | **2.244×** |
+| CPU batched vs GPU lazy, optimisation | 48.1393 | 15.8968 | **3.028×** |
+| GPU eager vs GPU lazy, wall time | 40.2701 | 31.1032 | **1.295×** |
+
+The final implementation reduced end-to-end execution time by
+55.4% over the CPU batched baseline on the same machine.
+The overall speed-up includes CUDA acceleration, batch and chunk
+tuning, and lazy candidate generation.
+
+### Explanation equivalence
+
+The eager and lazy GPU implementations produced identical target
+records across all ten measured runs. Initial masks and candidate
+layouts also matched during warm-up.
+
+To compare the CPU batched baseline with the final GPU implementation,
+use the results directory printed by `lazy/run.sh`.
+
+```bash
+python kit/compare.py \
+    runs/full_cpu \
+    runs/lazy_n0_XXXXXX/lazy
+```
+
+Replace `XXXXXX` with the generated directory suffix.
+
+| Compared field | Targets that differ (CPU vs GPU lazy) |
+|---|---:|
+| Success | 0 |
+| Original prediction | 0 |
+| New prediction | 0 |
+| Added edges | 0 |
+| Removed edges | 0 |
+| Explanation size | 0 |
+| Selected stage | 0 |
+| Optimisation epochs | 1 |
+
+All 516 targets produced identical explanations on Nebula.
+Only the number of optimisation epochs differed for target 1142,
+consistently across all five GPU repetitions.
+
+Both CPU and GPU execution on Nebula produced 392 successful
+explanations. The archived CPU evaluation on a different machine
+reported 393. The cause of this discrepancy remains unresolved.
+
+### Files
+
+| Path | Content |
+|---|---|
+| `batched/engine.py` | CUDA-enabled batched mask optimisation |
+| `batched/runner.py` | Batch construction and lazy stage scheduling |
+| `kit/measure.py` | CPU and GPU benchmark driver |
+| `kit/compare.py` | Runtime and per-target equivalence comparison |
+| `lazy/bench.py` | Configurable eager and lazy benchmark driver |
+| `lazy/check.py` | Initialisation and explanation equivalence checks |
+| `lazy/run.sh` | Automated eager versus lazy GPU benchmark |
+| `runs/<experiment>/config.json` | Experimental configuration |
+| `runs/<experiment>/times.csv` | Per-run timing measurements |
+| `runs/<experiment>/medians.json` | Median benchmark results |
+| `runs/<experiment>/run*.json` | Per-target explanation records |
+| `runs/<experiment>/stages*.json` | Per-stage timing and batch statistics |
 
 ## Table 7 baselines and the memory fix (folder `baselines/`)
 
