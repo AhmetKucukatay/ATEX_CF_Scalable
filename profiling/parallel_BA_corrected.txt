@@ -1,0 +1,10 @@
+﻿BA-SHAPES, 50 targets, seed 104, corrected orbit table, 3 runs each
+dynamic_16w  n=3  wall   37.03 s  speed-up 1.94x
+dynamic_1w   n=3  wall   77.30 s  speed-up 0.93x
+dynamic_2w   n=3  wall   45.22 s  speed-up 1.59x
+dynamic_4w   n=3  wall   31.84 s  speed-up 2.26x
+dynamic_8w   n=3  wall   31.31 s  speed-up 2.30x
+seq_t1       n=3  wall   72.02 s  speed-up 1.00x
+seq_t20      n=3  wall   97.82 s  speed-up 0.74x
+static_4w    n=3  wall   36.88 s  speed-up 1.95x
+equivalence: 24 result files, 0 target records differ from the sequential run
