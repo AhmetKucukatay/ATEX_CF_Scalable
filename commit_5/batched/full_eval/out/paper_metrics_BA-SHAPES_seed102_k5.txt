@@ -1,0 +1,17 @@
+
+================ paper metrics on the FULL graph: BA-SHAPES
+                                       attack_k5     staged_k5
+successes (recorded)                         128           154
+Misclassification (full graph)             0.579         0.901
+  of which recorded as failed                 22             0
+recorded successes, no flip (full)            51             0
+  of which contain additions                  51             0
+Fidelity                                  0.2566        0.3981
+Explanation size E                          1.33          1.44
+  E+ (added)                                1.33          1.34
+  E- (removed)                              0.00          0.10
+Plausibility (paper code)                  0.698         0.649
+Plausibility (paper eq., corrected)         0.414         0.313
+  degree term (mean, lower=better)         0.663         0.672
+  motif term (mean, lower=better)          0.397         0.978
+Time per target (s)                         4.28          6.91

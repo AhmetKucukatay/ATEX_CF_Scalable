@@ -1,0 +1,17 @@
+
+================ paper metrics on the FULL graph: BA-SHAPES
+                                   ck_k5_noprune ed_k5_noprune
+successes (recorded)                         128           154
+Misclassification (full graph)             0.468         0.901
+  of which recorded as failed                 22             0
+recorded successes, no flip (full)            70             0
+  of which contain additions                  70             0
+Fidelity                                  0.2440        0.5008
+Explanation size E                          4.04          3.66
+  E+ (added)                                4.04          3.47
+  E- (removed)                              0.00          0.19
+Plausibility (paper code)                  0.388         0.412
+Plausibility (paper eq., corrected)         0.081         0.042
+  degree term (mean, lower=better)         2.142         1.616
+  motif term (mean, lower=better)          0.690         1.905
+Time per target (s)                         4.99          6.70

@@ -1,0 +1,33 @@
+{
+ "seconds": 0.9,
+ "rows": [
+  {
+   "name": "BA-SHAPES_seed102_attack_k7",
+   "n": 171,
+   "successes": 129,
+   "misclassification": 0.5964912280701754,
+   "flips_from_failed": 24,
+   "invalid": 51,
+   "invalid_add": 51,
+   "fidelity": 0.2837236296799527,
+   "size": 1.3643410852713178,
+   "e_plus": 1.3643410852713178,
+   "e_minus": 0.0,
+   "plausibility": 0.6935182828740132
+  },
+  {
+   "name": "BA-SHAPES_seed102_staged_k7",
+   "n": 171,
+   "successes": 159,
+   "misclassification": 0.9298245614035088,
+   "flips_from_failed": 0,
+   "invalid": 0,
+   "invalid_add": 0,
+   "fidelity": 0.4170540705731629,
+   "size": 1.6352201257861636,
+   "e_plus": 1.4968553459119496,
+   "e_minus": 0.13836477987421383,
+   "plausibility": 0.6298749200269613
+  }
+ ]
+}
