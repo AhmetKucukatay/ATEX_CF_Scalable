@@ -23,7 +23,11 @@ changes the candidates and the sub-graph (staged, attack_exact, local_only, join
 """
 from __future__ import annotations
 
+import copy
+import os
 import time
+
+CUDA_PORT_VERSION = 1
 
 import torch
 
@@ -99,7 +103,7 @@ class _Batch:
     # --- pieces of the released computation, in batched O(n^2) form -------------------------
     def full_mask(self, values):
         """Symmetric n x n matrix of mask values; deletions are written last, as in the released loop."""
-        full = torch.zeros(self.B, self.n, self.n, dtype=values.dtype)
+        full = torch.zeros(self.B, self.n, self.n, dtype=values.dtype, device=values.device)
         for plan in (self.add, self.dele):
             if len(plan):
                 b, i, r, c = plan.unbind(1)
@@ -153,7 +157,9 @@ class _Batch:
             if tied.any():
                 count = self.mvalid.sum(1)
                 for b in tied.nonzero().flatten().tolist():
-                    order = torch.sort(scores[b, : int(count[b])], descending=True).indices[:k]
+                    # Match the reference CPU sort for ties at the budget boundary.
+                    row = scores[b, : int(count[b])]
+                    order = torch.sort(row.cpu(), descending=True).indices[:k].to(row.device)
                     sel[b] = False
                     sel[b, order] = True
             return sel & self.mvalid
@@ -189,15 +195,15 @@ class _Batch:
         new.m0 = self.m0[keep][:, : new.m]
         new.mvalid = self.mvalid[keep][:, : new.m]
         new.cost = self.cost[keep][:, : new.m]
-        place = torch.full((self.B,), -1, dtype=torch.long)
-        place[keep] = torch.arange(new.B)
+        place = torch.full((self.B,), -1, dtype=torch.long, device=self.m0.device)
+        place[keep] = torch.arange(new.B, device=self.m0.device)
         for name in ("add", "dele"):
             plan = getattr(self, name)
             if len(plan):
                 plan = plan[place[plan[:, 0]] >= 0].clone()
                 plan[:, 0] = place[plan[:, 0]]
             setattr(new, name, plan)
-        new.ar = torch.arange(new.B)
+        new.ar = torch.arange(new.B, device=self.m0.device)
         new.t = self.t[keep]
         new.y0 = self.y0[keep]
         new.ext_sum = self.ext_sum[keep]
@@ -211,7 +217,7 @@ class _Batch:
         new.n = max(s.n for s in new.s)
         new.ext = self.ext[keep][:, : new.n, : new.n].contiguous()
         new.h0 = self.h0[keep][:, : new.n].contiguous()
-        new.eye = torch.eye(new.n)
+        new.eye = torch.eye(new.n, device=self.m0.device)
         new.cc_ext = self.cc_ext[keep][:, : new.n].contiguous()
         return new
 
@@ -227,7 +233,25 @@ def explain_batch(setups, weights, pruning=True, local=False, clock=None, shrink
     """
     t0, c0 = time.perf_counter(), time.process_time()
     bt = _LocalBatch(setups, weights) if local else _Batch(setups, weights)
-    bt, tracked = _optimise(bt, shrink=shrink)
+    device = os.environ.get("ATEX_BATCH_DEVICE", "cpu")
+    if device == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA requested but unavailable")
+        if not bt.unit_cost:
+            raise NotImplementedError("CUDA benchmark supports C=1 only")
+        # Keep CPU metadata and the original batch for final pruning.
+        gpu = copy.copy(bt)
+        for key, value in vars(bt).items():
+            if torch.is_tensor(value):
+                setattr(gpu, key, value.to(device))
+        _, tracked = _optimise(gpu, shrink=shrink)
+        tracked = {k: v.detach().cpu() if torch.is_tensor(v) else v for k, v in tracked.items()}
+        torch.cuda.synchronize()
+        del gpu
+    elif device == "cpu":
+        bt, tracked = _optimise(bt, shrink=shrink)
+    else:
+        raise ValueError("ATEX_BATCH_DEVICE must be cpu or cuda")
     t1, c1 = time.perf_counter(), time.process_time()
     results = (_finish_local if local else _finish_dense)(setups, weights, pruning, bt, tracked)
     if clock is not None:
@@ -255,19 +279,19 @@ def _optimise(bt, shrink=False):
     for the whole batch.  What is tracked per target stays in tensors over the full batch.
     """
     hp, B = bt.hp, bt.B
-    inf = torch.full((B,), float("inf"))
+    inf = torch.full((B,), float("inf"), device=bt.m0.device)
     best_loss, best_loss1 = inf.clone(), inf.clone()
     m_best, m_best1, m_last = bt.m0.clone(), bt.m0.clone(), bt.m0.clone()
-    plau_best, plau_best1 = torch.zeros(B), torch.zeros(B)
+    plau_best, plau_best1 = torch.zeros(B, device=bt.m0.device), torch.zeros(B, device=bt.m0.device)
     pred_best, pred_best1 = bt.y0.clone(), bt.y0.clone()
-    has_best, has_best1 = torch.zeros(B, dtype=torch.bool), torch.zeros(B, dtype=torch.bool)
-    no_improve = torch.zeros(B, dtype=torch.long)
-    steps = torch.zeros(B, dtype=torch.long)
+    has_best, has_best1 = torch.zeros(B, dtype=torch.bool, device=bt.m0.device), torch.zeros(B, dtype=torch.bool, device=bt.m0.device)
+    no_improve = torch.zeros(B, dtype=torch.long, device=bt.m0.device)
+    steps = torch.zeros(B, dtype=torch.long, device=bt.m0.device)
 
     cur = bt                      # working batch
-    rows = torch.arange(B)        # row of the working batch -> row of the full batch
+    rows = torch.arange(B, device=bt.m0.device)        # row of the working batch -> row of the full batch
     m = bt.m0.clone().requires_grad_(True)
-    active = torch.ones(B, dtype=torch.bool)
+    active = torch.ones(B, dtype=torch.bool, device=bt.m0.device)
     buf, computed_steps, shrinks = None, 0, 0
 
     for epoch in range(hp["epochs"]):
@@ -279,7 +303,7 @@ def _optimise(bt, shrink=False):
             cur, rows = cur.subset(keep), rows[keep]
             m = m.detach()[keep][:, : cur.m].clone().requires_grad_(True)
             buf = buf[keep][:, : cur.m].clone() if buf is not None else None
-            active = torch.ones(len(keep), dtype=torch.bool)
+            active = torch.ones(len(keep), dtype=torch.bool, device=bt.m0.device)
             shrinks += 1
         computed_steps += cur.B
         soft, disc = cur.perturbed(cur.full_mask(m))
@@ -460,7 +484,7 @@ class _LocalBatch(_Batch):
         return new
 
     def full_mask(self, values):
-        full = torch.zeros(self.B, self.r, self.c, dtype=values.dtype)
+        full = torch.zeros(self.B, self.r, self.c, dtype=values.dtype, device=values.device)
         for plan in (self.add, self.dele):
             if len(plan):
                 b, i, ra, cb, rb, ca = plan.unbind(1)
