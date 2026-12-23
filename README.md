@@ -18,8 +18,9 @@ on the branches below. The authors' original README follows after our section.
 | `feature/profiling` | Per-stage and per-target profiling | Ahmet Emre Küçükatay |
 | `feature/parallel-execution` | Process-parallel explainer, worker start-up fix, benchmark | Ahmet Emre Küçükatay |
 | `staged-local-cf` (default) | Validity analysis, LF-ATEX, ablations, plausibility evaluation | Ahmet Emre Küçükatay |
-| TODO | TODO: Table 8 / BA-SHAPES reproduction, speed work | Mehmet Berkay Çatak |
-| TODO | TODO: Table 7 baselines, memory fix for Nettack/GOttack, speed work | Kadir Burak Tandoğan |
+| `feature/batched-explainer` | Batched explainer (fast candidate step, batched LF-ATEX), benchmark, equivalence checks and ablations; three-seed evaluation; Nettack/GOttack baselines with the memory fix (`batched/`, `baselines/`) | Kadir Burak Tandoğan |
+| `feature/stagnation-aware-early-stopping` | Stagnation-aware early stopping and reproducible benchmarking setup (`results/benchmark/`) | Mehmet Berkay Çatak |
+| `feature/gpu-batched-explainer` | CUDA batched explainer, GPU batch and chunk sizing, lazy GOttack candidate generation, GPU benchmarks (`kit/`, `lazy/`, `results/gpu/`) | Mehmet Berkay Çatak |
 | `lite-package`, `master`, `main` | The authors' original code, unchanged | Yu Zhang (authors) |
 
 ## LF-ATEX (branch `staged-local-cf`)
